@@ -36,7 +36,12 @@ macro (EXTERNAL_BLOSC2_LIBRARY compress_type)
   set (BLOSC_IS_SUBPROJECT ON CACHE BOOL "" FORCE)
   set (BLOSC_INSTALL OFF CACHE BOOL "" FORCE)
 
+  # Only the static library is built; say so through BUILD_SHARED_LIBS too,
+  # otherwise c-blosc2 warns that the two settings disagree.
+  set (BUILD_SHARED_LIBS_OLD ${BUILD_SHARED_LIBS})
+  set (BUILD_SHARED_LIBS OFF)
   FetchContent_MakeAvailable(BLOSC2)
+  set (BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS_OLD})
   if (WIN32 AND CMAKE_C_COMPILER_ID MATCHES "IntelLLVM")
     target_compile_options(blosc2_static PRIVATE -Wno-implicit-function-declaration)
   endif ()

@@ -251,7 +251,7 @@ blosc_filter(unsigned int flags, size_t cd_nelmts, const unsigned int cd_values[
     int    compcode;      /* Blosc compressor */
     int    code;
     char  *compname = "zstd"; /* The compressor by default */
-    char  *complist;
+    const char *complist;
     char   errmsg[256];
 
     /* Filter params that are always set */

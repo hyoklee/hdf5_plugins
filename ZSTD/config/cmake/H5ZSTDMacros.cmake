@@ -43,6 +43,9 @@ macro (EXTERNAL_ZSTD_LIBRARY compress_type)
   set (BUILD_SHARED_LIBS_OLD ${BUILD_SHARED_LIBS})
   # Make subproject to use 'BUILD_SHARED_LIBS=OFF' setting.
   set (BUILD_SHARED_LIBS OFF CACHE INTERNAL "Build SHARED libraries" FORCE)
+  # A normal variable set by a parent project hides the cache entry, so set
+  # one here as well; zstd warns when BUILD_SHARED_LIBS disagrees with it.
+  set (BUILD_SHARED_LIBS OFF)
   # Store the old value of the 'BUILD_TESTING'
   set (BUILD_TESTING_OLD ${BUILD_TESTING})
   # Make subproject to use 'BUILD_TESTING=OFF' setting.
@@ -58,6 +61,7 @@ macro (EXTERNAL_ZSTD_LIBRARY compress_type)
   set (BUILD_TESTING ${BUILD_TESTING_OLD} CACHE BOOL "Build Unit Testing" FORCE)
   # Restore the old value of the parameter
   set (BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS_OLD} CACHE BOOL "Type of libraries to build" FORCE)
+  set (BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS_OLD})
 
 #  include (${BINARY_DIR}/ZSTD-targets.cmake)
   set (ZSTD_LIBRARY "libzstd_static")
