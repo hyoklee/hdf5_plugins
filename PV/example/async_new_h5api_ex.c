@@ -3,34 +3,35 @@
 #include "hdf5.h"
 #include "new_h5api.h"
 
-#define H5FILE_NAME     "testfile.h5"
-#define GROUPNAME       "GroupA"
-#define DATASETNAME     "IntArray"
-#define NX     5                      /* dataset dimensions */
-#define NY     6
-#define RANK   2
+#define H5FILE_NAME "testfile.h5"
+#define GROUPNAME   "GroupA"
+#define DATASETNAME "IntArray"
+#define NX          5 /* dataset dimensions */
+#define NY          6
+#define RANK        2
 
-int main()
+int
+main()
 {
-    hid_t       file, dataset;          /* file and dataset handles */
-    hid_t       group;                  /* group handle */
-    hid_t       datatype, dataspace;    /* handles */
-    hid_t       es_id;                  /* event set */
-    size_t      num_in_progress;        /* # of async operations still in progress */
-    hbool_t     op_failed;              /* Whether async operations have failed */
-    hsize_t     dimsf[2];               /* dataset dimensions */
-    herr_t      status;
-    int         data[NX][NY];           /* data to write */
-    int         i, j;
-    double      dval;
-    unsigned    uval;
+    hid_t    file, dataset;       /* file and dataset handles */
+    hid_t    group;               /* group handle */
+    hid_t    datatype, dataspace; /* handles */
+    hid_t    es_id;               /* event set */
+    size_t   num_in_progress;     /* # of async operations still in progress */
+    hbool_t  op_failed;           /* Whether async operations have failed */
+    hsize_t  dimsf[2];            /* dataset dimensions */
+    herr_t   status;
+    int      data[NX][NY]; /* data to write */
+    int      i, j;
+    double   dval;
+    unsigned uval;
 
     /*
      * Data  and output buffer initialization.
      */
-    for(j = 0; j < NX; j++)
-	for(i = 0; i < NY; i++)
-	    data[j][i] = i + j;
+    for (j = 0; j < NX; j++)
+        for (i = 0; i < NY; i++)
+            data[j][i] = i + j;
     /*
      * 0 1 2 3 4 5
      * 1 2 3 4 5 6
@@ -50,8 +51,8 @@ int main()
      * Describe the size of the array and create the data space for fixed
      * size dataset.
      */
-    dimsf[0] = NX;
-    dimsf[1] = NY;
+    dimsf[0]  = NX;
+    dimsf[1]  = NY;
     dataspace = H5Screate_simple(RANK, dimsf, NULL);
 
     /*
@@ -59,14 +60,13 @@ int main()
      * We will store little endian INT numbers.
      */
     datatype = H5Tcopy(H5T_NATIVE_INT);
-    status = H5Tset_order(datatype, H5T_ORDER_LE);
+    status   = H5Tset_order(datatype, H5T_ORDER_LE);
 
     /*
      * Create a new dataset within the file using defined dataspace and
      * datatype and default dataset creation properties.
      */
-    dataset = H5Dcreate2(file, DATASETNAME, datatype, dataspace,
-			H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+    dataset = H5Dcreate2(file, DATASETNAME, datatype, dataspace, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
 
     /*
      * Write the data to the dataset using default transfer properties.
@@ -79,8 +79,8 @@ int main()
     status = H5Dfoo_async(dataset, H5P_DEFAULT, (int)10, (double)3.14, es_id);
 
     /* Invoke the new "bar" operation, in the VOL connector */
-    dval = 0.1;
-    uval = 10;
+    dval   = 0.1;
+    uval   = 10;
     status = H5Dbar_async(dataset, H5P_DEFAULT, &dval, &uval, es_id);
     printf("dval = %f, uval = %u\n", dval, uval);
 
@@ -108,6 +108,3 @@ int main()
 
     exit(0);
 }
-
-
-
