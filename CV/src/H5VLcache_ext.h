@@ -20,16 +20,14 @@
 #include "mpi.h"
 #include "cache_utils.h"
 /* Public headers needed by this file */
-#include "H5VLpublic.h"        /* Virtual Object Layer                 */
-
+#include "H5VLpublic.h" /* Virtual Object Layer                 */
 
 /* Identifier for the CACHE VOL connector */
-#define H5VL_CACHE_EXT	(H5VL_cache_ext_register())
+#define H5VL_CACHE_EXT (H5VL_cache_ext_register())
 
 /* Characteristics of the CACHE VOL connector */
-#define H5VL_CACHE_EXT_NAME        "cache_ext"
-#define H5VL_CACHE_EXT_VALUE       518           /* VOL connector ID */
-#define H5VL_CACHE_EXT_VERSION     0
+#define H5VL_CACHE_EXT_NAME    "cache_ext"
+#define H5VL_CACHE_EXT_VALUE   518 /* VOL connector ID */
+#define H5VL_CACHE_EXT_VERSION 0
 
 #endif /* _H5VLcache_H */
-

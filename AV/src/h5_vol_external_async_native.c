@@ -57,30 +57,29 @@
 /* (Uncomment to enable) */
 /* #define ENABLE_LOG                  1 */
 /* #define ENABLE_DBG_MSG              1 */
-#define ENABLE_TIMING               1
+#define ENABLE_TIMING 1
 /* #define PRINT_ERROR_STACK           1 */
 /* #define ENABLE_ASYNC_LOGGING */
 
-
 /* Default # of background threads */
-#define ASYNC_VOL_DEFAULT_NTHREAD   1
+#define ASYNC_VOL_DEFAULT_NTHREAD 1
 
 /* Default # of dependencies to allocate */
 #define ALLOC_INITIAL_SIZE 2
 
 /* Default interval between checking for HDF5 global lock */
 #define ASYNC_ATTEMPT_CHECK_INTERVAL 1
-#define ASYNC_APP_CHECK_SLEEP_TIME 500
+#define ASYNC_APP_CHECK_SLEEP_TIME   500
 
 /* Magic #'s for memory structures */
 #define ASYNC_MAGIC 10242048
-#define TASK_MAGIC 20481024
+#define TASK_MAGIC  20481024
 
 /* Hack for missing va_copy() in old Visual Studio editions
  * (from H5win2_defs.h - used on VS2012 and earlier)
  */
 #if defined(_WIN32) && defined(_MSC_VER) && (_MSC_VER < 1800)
-#define va_copy(D,S)      ((D) = (S))
+#define va_copy(D, S) ((D) = (S))
 #endif
 
 /************/
@@ -89,42 +88,42 @@
 
 /* The async VOL wrapper context */
 typedef struct H5VL_async_wrap_ctx_t {
-    hid_t under_vol_id;         /* VOL ID for under VOL */
-    void *under_wrap_ctx;       /* Object wrapping context for under VOL */
+    hid_t                under_vol_id;   /* VOL ID for under VOL */
+    void                *under_wrap_ctx; /* Object wrapping context for under VOL */
     struct H5VL_async_t *file_async_obj;
 } H5VL_async_wrap_ctx_t;
 
-typedef enum {QTYPE_NONE, REGULAR, DEPENDENT, COLLECTIVE, BLOCKING, ISOLATED} task_list_qtype;
-typedef enum {OP_NONE, READ, WRITE} obj_op_type;
-const char* qtype_names_g[10] = {"QTYPE_NONE", "REGULAR", "DEPENDENT", "COLLECTIVE", "BLOCKING", "ISOLATED"};
+typedef enum { QTYPE_NONE, REGULAR, DEPENDENT, COLLECTIVE, BLOCKING, ISOLATED } task_list_qtype;
+typedef enum { OP_NONE, READ, WRITE } obj_op_type;
+const char *qtype_names_g[10] = {"QTYPE_NONE", "REGULAR", "DEPENDENT", "COLLECTIVE", "BLOCKING", "ISOLATED"};
 
 struct H5VL_async_t;
 
 typedef struct async_task_t {
-    hid_t               under_vol_id;
-    int                 magic;
-    ABT_mutex           task_mutex;
-    void                *h5_state;
-    void                (*func)(void *);
+    hid_t     under_vol_id;
+    int       magic;
+    ABT_mutex task_mutex;
+    void     *h5_state;
+    void (*func)(void *);
     void                *args;
-    obj_op_type         op;
+    obj_op_type          op;
     struct H5VL_async_t *async_obj;
-    ABT_eventual        eventual;
-    int                 in_abt_pool;
-    int                 is_done;
+    ABT_eventual         eventual;
+    int                  in_abt_pool;
+    int                  is_done;
     /* ABT_task            abt_task; */
-    ABT_thread          abt_thread;
-    hid_t               err_stack;
+    ABT_thread abt_thread;
+    hid_t      err_stack;
 
-    int                 n_dep;
-    int                 n_dep_alloc;
+    int                   n_dep;
+    int                   n_dep_alloc;
     struct async_task_t **dep_tasks;
 
-    struct H5VL_async_t *parent_obj;            /* pointer back to the parent async object */
+    struct H5VL_async_t *parent_obj; /* pointer back to the parent async object */
 
-    clock_t             create_time;
-    clock_t             start_time;
-    clock_t             end_time;
+    clock_t create_time;
+    clock_t start_time;
+    clock_t end_time;
 
     struct async_task_t *prev;
     struct async_task_t *next;
@@ -133,455 +132,455 @@ typedef struct async_task_t {
 } async_task_t;
 
 typedef struct H5VL_async_t {
-    hid_t               under_vol_id;
+    hid_t                under_vol_id;
     void                *under_object;
-    int                 magic;
-    int                 is_obj_valid;
-    async_task_t        *create_task;           /* task that creates the object */
+    int                  magic;
+    int                  is_obj_valid;
+    async_task_t        *create_task; /* task that creates the object */
     async_task_t        *close_task;
-    async_task_t        *my_task;               /* for request */
+    async_task_t        *my_task; /* for request */
     async_task_t        *file_task_list_head;
-    ABT_mutex           file_task_list_mutex;
+    ABT_mutex            file_task_list_mutex;
     struct H5VL_async_t *file_async_obj;
-    int                 task_cnt;
-    int                 attempt_check_cnt;
-    ABT_mutex           obj_mutex;
+    int                  task_cnt;
+    int                  attempt_check_cnt;
+    ABT_mutex            obj_mutex;
     ABT_pool            *pool_ptr;
-    hbool_t             is_col_meta;
+    hbool_t              is_col_meta;
 } H5VL_async_t;
 
 typedef struct async_task_list_t {
-    task_list_qtype     type;
-    async_task_t        *task_list;
+    task_list_qtype type;
+    async_task_t   *task_list;
 
     struct async_task_list_t *prev;
     struct async_task_list_t *next;
 } async_task_list_t;
 
 typedef struct async_qhead_t {
-    ABT_mutex           head_mutex;
-    async_task_list_t   *queue;
+    ABT_mutex          head_mutex;
+    async_task_list_t *queue;
 } async_qhead_t;
 
 typedef struct async_instance_t {
-    async_qhead_t       qhead;
-    ABT_pool            pool;
-    int                 num_xstreams;
-    ABT_xstream         *xstreams;
-    ABT_xstream         *scheds;
-    ABT_sched           *progress_scheds;
-    int                 nfopen;
-    bool                ex_delay;            /* Delay background thread execution */
-    bool                ex_fclose;           /* Delay background thread execution until file close */
-    bool                ex_gclose;           /* Delay background thread execution until group close */
-    bool                ex_dclose;           /* Delay background thread execution until dset close */
-    bool                start_abt_push;      /* Start pushing tasks to Argobots pool */
-    int                 sleep_time;          /* Sleep time between checking the global mutex attemp count */
-    uint64_t            delay_time;          /* Sleep time before background thread trying to acquire global mutex */
+    async_qhead_t qhead;
+    ABT_pool      pool;
+    int           num_xstreams;
+    ABT_xstream  *xstreams;
+    ABT_xstream  *scheds;
+    ABT_sched    *progress_scheds;
+    int           nfopen;
+    bool          ex_delay;       /* Delay background thread execution */
+    bool          ex_fclose;      /* Delay background thread execution until file close */
+    bool          ex_gclose;      /* Delay background thread execution until group close */
+    bool          ex_dclose;      /* Delay background thread execution until dset close */
+    bool          start_abt_push; /* Start pushing tasks to Argobots pool */
+    int           sleep_time;     /* Sleep time between checking the global mutex attemp count */
+    uint64_t      delay_time;     /* Sleep time before background thread trying to acquire global mutex */
 } async_instance_t;
 
 typedef struct async_attr_create_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    char                     *name;
-    hid_t                    type_id;
-    hid_t                    space_id;
-    hid_t                    acpl_id;
-    hid_t                    aapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    char              *name;
+    hid_t              type_id;
+    hid_t              space_id;
+    hid_t              acpl_id;
+    hid_t              aapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_attr_create_args_t;
 
 typedef struct async_attr_open_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    char                     *name;
-    hid_t                    aapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    char              *name;
+    hid_t              aapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_attr_open_args_t;
 
 typedef struct async_attr_read_args_t {
-    void                     *attr;
-    hid_t                    mem_type_id;
-    void                     *buf;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void  *attr;
+    hid_t  mem_type_id;
+    void  *buf;
+    hid_t  dxpl_id;
+    void **req;
 } async_attr_read_args_t;
 
 typedef struct async_attr_write_args_t {
-    void                     *attr;
-    hid_t                    mem_type_id;
-    void                     *buf;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void  *attr;
+    hid_t  mem_type_id;
+    void  *buf;
+    hid_t  dxpl_id;
+    void **req;
 } async_attr_write_args_t;
 
 typedef struct async_attr_get_args_t {
-    void                     *obj;
-    H5VL_attr_get_t          get_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void           *obj;
+    H5VL_attr_get_t get_type;
+    hid_t           dxpl_id;
+    void          **req;
+    va_list         arguments;
 } async_attr_get_args_t;
 
 typedef struct async_attr_specific_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    H5VL_attr_specific_t     specific_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                *obj;
+    H5VL_loc_params_t   *loc_params;
+    H5VL_attr_specific_t specific_type;
+    hid_t                dxpl_id;
+    void               **req;
+    va_list              arguments;
 } async_attr_specific_args_t;
 
 typedef struct async_attr_optional_args_t {
-    void                     *obj;
-    H5VL_attr_optional_t     opt_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                *obj;
+    H5VL_attr_optional_t opt_type;
+    hid_t                dxpl_id;
+    void               **req;
+    va_list              arguments;
 } async_attr_optional_args_t;
 
 typedef struct async_attr_close_args_t {
-    void                     *attr;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void  *attr;
+    hid_t  dxpl_id;
+    void **req;
 } async_attr_close_args_t;
 
 typedef struct async_dataset_create_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    char                     *name;
-    hid_t                    lcpl_id;
-    hid_t                    type_id;
-    hid_t                    space_id;
-    hid_t                    dcpl_id;
-    hid_t                    dapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    char              *name;
+    hid_t              lcpl_id;
+    hid_t              type_id;
+    hid_t              space_id;
+    hid_t              dcpl_id;
+    hid_t              dapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_dataset_create_args_t;
 
 typedef struct async_dataset_open_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    char                     *name;
-    hid_t                    dapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    char              *name;
+    hid_t              dapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_dataset_open_args_t;
 
 typedef struct async_dataset_read_args_t {
-    void                     *dset;
-    hid_t                    mem_type_id;
-    hid_t                    mem_space_id;
-    hid_t                    file_space_id;
-    hid_t                    plist_id;
-    void                     *buf;
-    void                     **req;
+    void  *dset;
+    hid_t  mem_type_id;
+    hid_t  mem_space_id;
+    hid_t  file_space_id;
+    hid_t  plist_id;
+    void  *buf;
+    void **req;
 } async_dataset_read_args_t;
 
 typedef struct async_dataset_write_args_t {
-    void                     *dset;
-    hid_t                    mem_type_id;
-    hid_t                    mem_space_id;
-    hid_t                    file_space_id;
-    hid_t                    plist_id;
-    void                     *buf;
-    void                     **req;
+    void  *dset;
+    hid_t  mem_type_id;
+    hid_t  mem_space_id;
+    hid_t  file_space_id;
+    hid_t  plist_id;
+    void  *buf;
+    void **req;
 } async_dataset_write_args_t;
 
 typedef struct async_dataset_get_args_t {
-    void                     *dset;
-    H5VL_dataset_get_t       get_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void              *dset;
+    H5VL_dataset_get_t get_type;
+    hid_t              dxpl_id;
+    void             **req;
+    va_list            arguments;
 } async_dataset_get_args_t;
 
 typedef struct async_dataset_specific_args_t {
-    void                     *obj;
-    H5VL_dataset_specific_t  specific_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                   *obj;
+    H5VL_dataset_specific_t specific_type;
+    hid_t                   dxpl_id;
+    void                  **req;
+    va_list                 arguments;
 } async_dataset_specific_args_t;
 
 typedef struct async_dataset_optional_args_t {
-    void                     *obj;
-    H5VL_dataset_optional_t  opt_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                   *obj;
+    H5VL_dataset_optional_t opt_type;
+    hid_t                   dxpl_id;
+    void                  **req;
+    va_list                 arguments;
 } async_dataset_optional_args_t;
 
 typedef struct async_dataset_close_args_t {
-    void                     *dset;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void  *dset;
+    hid_t  dxpl_id;
+    void **req;
 } async_dataset_close_args_t;
 
 typedef struct async_datatype_commit_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    char                     *name;
-    hid_t                    type_id;
-    hid_t                    lcpl_id;
-    hid_t                    tcpl_id;
-    hid_t                    tapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    char              *name;
+    hid_t              type_id;
+    hid_t              lcpl_id;
+    hid_t              tcpl_id;
+    hid_t              tapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_datatype_commit_args_t;
 
 typedef struct async_datatype_open_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    char                     *name;
-    hid_t                    tapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    char              *name;
+    hid_t              tapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_datatype_open_args_t;
 
 typedef struct async_datatype_get_args_t {
-    void                     *dt;
-    H5VL_datatype_get_t      get_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void               *dt;
+    H5VL_datatype_get_t get_type;
+    hid_t               dxpl_id;
+    void              **req;
+    va_list             arguments;
 } async_datatype_get_args_t;
 
 typedef struct async_datatype_specific_args_t {
-    void                     *obj;
+    void                    *obj;
     H5VL_datatype_specific_t specific_type;
     hid_t                    dxpl_id;
-    void                     **req;
+    void                   **req;
     va_list                  arguments;
 } async_datatype_specific_args_t;
 
 typedef struct async_datatype_optional_args_t {
-    void                     *obj;
+    void                    *obj;
     H5VL_datatype_optional_t opt_type;
     hid_t                    dxpl_id;
-    void                     **req;
+    void                   **req;
     va_list                  arguments;
 } async_datatype_optional_args_t;
 
 typedef struct async_datatype_close_args_t {
-    void                     *dt;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void  *dt;
+    hid_t  dxpl_id;
+    void **req;
 } async_datatype_close_args_t;
 
 typedef struct async_file_create_args_t {
-    char                     *name;
-    unsigned                 flags;
-    hid_t                    fcpl_id;
-    hid_t                    fapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    char    *name;
+    unsigned flags;
+    hid_t    fcpl_id;
+    hid_t    fapl_id;
+    hid_t    dxpl_id;
+    void   **req;
 } async_file_create_args_t;
 
 typedef struct async_file_open_args_t {
-    char                     *name;
-    unsigned                 flags;
-    hid_t                    fapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    char    *name;
+    unsigned flags;
+    hid_t    fapl_id;
+    hid_t    dxpl_id;
+    void   **req;
 } async_file_open_args_t;
 
 typedef struct async_file_get_args_t {
-    void                     *file;
-    H5VL_file_get_t          get_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void           *file;
+    H5VL_file_get_t get_type;
+    hid_t           dxpl_id;
+    void          **req;
+    va_list         arguments;
 } async_file_get_args_t;
 
 typedef struct async_file_specific_args_t {
-    void                     *file;
-    H5VL_file_specific_t     specific_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                *file;
+    H5VL_file_specific_t specific_type;
+    hid_t                dxpl_id;
+    void               **req;
+    va_list              arguments;
 } async_file_specific_args_t;
 
 typedef struct async_file_optional_args_t {
-    void                     *file;
-    H5VL_file_optional_t     opt_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                *file;
+    H5VL_file_optional_t opt_type;
+    hid_t                dxpl_id;
+    void               **req;
+    va_list              arguments;
 } async_file_optional_args_t;
 
 typedef struct async_file_close_args_t {
-    void                     *file;
-    hid_t                    dxpl_id;
-    void                     **req;
-    bool                     is_reopen;
+    void  *file;
+    hid_t  dxpl_id;
+    void **req;
+    bool   is_reopen;
 } async_file_close_args_t;
 
 typedef struct async_group_create_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    char                     *name;
-    hid_t                    lcpl_id;
-    hid_t                    gcpl_id;
-    hid_t                    gapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    char              *name;
+    hid_t              lcpl_id;
+    hid_t              gcpl_id;
+    hid_t              gapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_group_create_args_t;
 
 typedef struct async_group_open_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    char                     *name;
-    hid_t                    gapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    char              *name;
+    hid_t              gapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_group_open_args_t;
 
 typedef struct async_group_get_args_t {
-    void                     *obj;
-    H5VL_group_get_t         get_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void            *obj;
+    H5VL_group_get_t get_type;
+    hid_t            dxpl_id;
+    void           **req;
+    va_list          arguments;
 } async_group_get_args_t;
 
 typedef struct async_group_specific_args_t {
-    void                     *obj;
-    H5VL_group_specific_t    specific_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                 *obj;
+    H5VL_group_specific_t specific_type;
+    hid_t                 dxpl_id;
+    void                **req;
+    va_list               arguments;
 } async_group_specific_args_t;
 
 typedef struct async_group_optional_args_t {
-    void                     *obj;
-    H5VL_group_optional_t    opt_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                 *obj;
+    H5VL_group_optional_t opt_type;
+    hid_t                 dxpl_id;
+    void                **req;
+    va_list               arguments;
 } async_group_optional_args_t;
 
 typedef struct async_group_close_args_t {
-    void                     *grp;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void  *grp;
+    hid_t  dxpl_id;
+    void **req;
 } async_group_close_args_t;
 
 typedef struct async_link_create_args_t {
-    H5VL_link_create_type_t  create_type;
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    hid_t                    lcpl_id;
-    hid_t                    lapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    H5VL_link_create_type_t create_type;
+    void                   *obj;
+    H5VL_loc_params_t      *loc_params;
+    hid_t                   lcpl_id;
+    hid_t                   lapl_id;
+    hid_t                   dxpl_id;
+    void                  **req;
+    va_list                 arguments;
 } async_link_create_args_t;
 
 typedef struct async_link_copy_args_t {
-    void                     *src_obj;
-    H5VL_loc_params_t        *loc_params1;
-    void                     *dst_obj;
-    H5VL_loc_params_t        *loc_params2;
-    hid_t                    lcpl_id;
-    hid_t                    lapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *src_obj;
+    H5VL_loc_params_t *loc_params1;
+    void              *dst_obj;
+    H5VL_loc_params_t *loc_params2;
+    hid_t              lcpl_id;
+    hid_t              lapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_link_copy_args_t;
 
 typedef struct async_link_move_args_t {
-    void                     *src_obj;
-    H5VL_loc_params_t        *loc_params1;
-    void                     *dst_obj;
-    H5VL_loc_params_t        *loc_params2;
-    hid_t                    lcpl_id;
-    hid_t                    lapl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *src_obj;
+    H5VL_loc_params_t *loc_params1;
+    void              *dst_obj;
+    H5VL_loc_params_t *loc_params2;
+    hid_t              lcpl_id;
+    hid_t              lapl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_link_move_args_t;
 
 typedef struct async_link_get_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    H5VL_link_get_t          get_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    H5VL_link_get_t    get_type;
+    hid_t              dxpl_id;
+    void             **req;
+    va_list            arguments;
 } async_link_get_args_t;
 
 typedef struct async_link_specific_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    H5VL_link_specific_t     specific_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                *obj;
+    H5VL_loc_params_t   *loc_params;
+    H5VL_link_specific_t specific_type;
+    hid_t                dxpl_id;
+    void               **req;
+    va_list              arguments;
 } async_link_specific_args_t;
 
 typedef struct async_link_optional_args_t {
-    void                     *obj;
-    H5VL_link_optional_t     opt_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                *obj;
+    H5VL_link_optional_t opt_type;
+    hid_t                dxpl_id;
+    void               **req;
+    va_list              arguments;
 } async_link_optional_args_t;
 
 typedef struct async_object_open_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    H5I_type_t               *opened_type;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    H5I_type_t        *opened_type;
+    hid_t              dxpl_id;
+    void             **req;
 } async_object_open_args_t;
 
 typedef struct async_object_copy_args_t {
-    void                     *src_obj;
-    H5VL_loc_params_t        *src_loc_params;
-    char                     *src_name;
-    void                     *dst_obj;
-    H5VL_loc_params_t        *dst_loc_params;
-    char                     *dst_name;
-    hid_t                    ocpypl_id;
-    hid_t                    lcpl_id;
-    hid_t                    dxpl_id;
-    void                     **req;
+    void              *src_obj;
+    H5VL_loc_params_t *src_loc_params;
+    char              *src_name;
+    void              *dst_obj;
+    H5VL_loc_params_t *dst_loc_params;
+    char              *dst_name;
+    hid_t              ocpypl_id;
+    hid_t              lcpl_id;
+    hid_t              dxpl_id;
+    void             **req;
 } async_object_copy_args_t;
 
 typedef struct async_object_get_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    H5VL_object_get_t        get_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void              *obj;
+    H5VL_loc_params_t *loc_params;
+    H5VL_object_get_t  get_type;
+    hid_t              dxpl_id;
+    void             **req;
+    va_list            arguments;
 } async_object_get_args_t;
 
 typedef struct async_object_specific_args_t {
-    void                     *obj;
-    H5VL_loc_params_t        *loc_params;
-    H5VL_object_specific_t   specific_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                  *obj;
+    H5VL_loc_params_t     *loc_params;
+    H5VL_object_specific_t specific_type;
+    hid_t                  dxpl_id;
+    void                 **req;
+    va_list                arguments;
 } async_object_specific_args_t;
 
 typedef struct async_object_optional_args_t {
-    void                     *obj;
-    H5VL_object_optional_t   opt_type;
-    hid_t                    dxpl_id;
-    void                     **req;
-    va_list                  arguments;
+    void                  *obj;
+    H5VL_object_optional_t opt_type;
+    hid_t                  dxpl_id;
+    void                 **req;
+    va_list                arguments;
 } async_object_optional_args_t;
 
 /*******************/
 /* Global Variables*/
 /*******************/
-ABT_mutex           async_instance_mutex_g;
-async_instance_t   *async_instance_g  = NULL;
-hid_t               async_connector_id_g = -1;
-hid_t               async_error_class_g = H5I_INVALID_HID;
+ABT_mutex         async_instance_mutex_g;
+async_instance_t *async_instance_g     = NULL;
+hid_t             async_connector_id_g = -1;
+hid_t             async_error_class_g  = H5I_INVALID_HID;
 
 /********************* */
 /* Function prototypes */
@@ -589,89 +588,137 @@ hid_t               async_error_class_g = H5I_INVALID_HID;
 
 /* Helper routines */
 static H5VL_async_t *H5VL_async_new_obj(void *under_obj, hid_t under_vol_id);
-static herr_t H5VL_async_free_obj(H5VL_async_t *obj);
+static herr_t        H5VL_async_free_obj(H5VL_async_t *obj);
 
 /* "Management" callbacks */
 static herr_t H5VL_async_init(hid_t vipl_id);
 static herr_t H5VL_async_term(void);
 
 /* VOL info callbacks */
-static void *H5VL_async_info_copy(const void *info);
+static void  *H5VL_async_info_copy(const void *info);
 static herr_t H5VL_async_info_cmp(int *cmp_value, const void *info1, const void *info2);
 static herr_t H5VL_async_info_free(void *info);
 static herr_t H5VL_async_info_to_str(const void *info, char **str);
 static herr_t H5VL_async_str_to_info(const char *str, void **info);
 
 /* VOL object wrap / retrieval callbacks */
-static void *H5VL_async_get_object(const void *obj);
+static void  *H5VL_async_get_object(const void *obj);
 static herr_t H5VL_async_get_wrap_ctx(const void *obj, void **wrap_ctx);
-static void *H5VL_async_wrap_object(void *obj, H5I_type_t obj_type,
-                                    void *wrap_ctx);
-static void *H5VL_async_unwrap_object(void *obj);
+static void  *H5VL_async_wrap_object(void *obj, H5I_type_t obj_type, void *wrap_ctx);
+static void  *H5VL_async_unwrap_object(void *obj);
 static herr_t H5VL_async_free_wrap_ctx(void *obj);
 
 /* Attribute callbacks */
-static void *H5VL_async_attr_create(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t type_id, hid_t space_id, hid_t acpl_id, hid_t aapl_id, hid_t dxpl_id, void **req);
-static void *H5VL_async_attr_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t aapl_id, hid_t dxpl_id, void **req);
+static void  *H5VL_async_attr_create(void *obj, const H5VL_loc_params_t *loc_params, const char *name,
+                                     hid_t type_id, hid_t space_id, hid_t acpl_id, hid_t aapl_id,
+                                     hid_t dxpl_id, void **req);
+static void  *H5VL_async_attr_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name,
+                                   hid_t aapl_id, hid_t dxpl_id, void **req);
 static herr_t H5VL_async_attr_read(void *attr, hid_t mem_type_id, void *buf, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_attr_write(void *attr, hid_t mem_type_id, const void *buf, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_attr_get(void *obj, H5VL_attr_get_t get_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_attr_specific(void *obj, const H5VL_loc_params_t *loc_params, H5VL_attr_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_attr_optional(void *obj, H5VL_attr_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments);
+static herr_t H5VL_async_attr_write(void *attr, hid_t mem_type_id, const void *buf, hid_t dxpl_id,
+                                    void **req);
+static herr_t H5VL_async_attr_get(void *obj, H5VL_attr_get_t get_type, hid_t dxpl_id, void **req,
+                                  va_list arguments);
+static herr_t H5VL_async_attr_specific(void *obj, const H5VL_loc_params_t *loc_params,
+                                       H5VL_attr_specific_t specific_type, hid_t dxpl_id, void **req,
+                                       va_list arguments);
+static herr_t H5VL_async_attr_optional(void *obj, H5VL_attr_optional_t opt_type, hid_t dxpl_id, void **req,
+                                       va_list arguments);
 static herr_t H5VL_async_attr_close(void *attr, hid_t dxpl_id, void **req);
 
 /* Dataset callbacks */
-static void *H5VL_async_dataset_create(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t lcpl_id, hid_t type_id, hid_t space_id, hid_t dcpl_id, hid_t dapl_id, hid_t dxpl_id, void **req);
-static void *H5VL_async_dataset_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t dapl_id, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_dataset_read(void *dset, hid_t mem_type_id, hid_t mem_space_id,
-                                      hid_t file_space_id, hid_t plist_id, void *buf, void **req);
-static herr_t H5VL_async_dataset_write(void *dset, hid_t mem_type_id, hid_t mem_space_id, hid_t file_space_id, hid_t plist_id, const void *buf, void **req);
-static herr_t H5VL_async_dataset_get(void *dset, H5VL_dataset_get_t get_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_dataset_specific(void *obj, H5VL_dataset_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_dataset_optional(void *obj, H5VL_dataset_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments);
+static void  *H5VL_async_dataset_create(void *obj, const H5VL_loc_params_t *loc_params, const char *name,
+                                        hid_t lcpl_id, hid_t type_id, hid_t space_id, hid_t dcpl_id,
+                                        hid_t dapl_id, hid_t dxpl_id, void **req);
+static void  *H5VL_async_dataset_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name,
+                                      hid_t dapl_id, hid_t dxpl_id, void **req);
+static herr_t H5VL_async_dataset_read(void *dset, hid_t mem_type_id, hid_t mem_space_id, hid_t file_space_id,
+                                      hid_t plist_id, void *buf, void **req);
+static herr_t H5VL_async_dataset_write(void *dset, hid_t mem_type_id, hid_t mem_space_id, hid_t file_space_id,
+                                       hid_t plist_id, const void *buf, void **req);
+static herr_t H5VL_async_dataset_get(void *dset, H5VL_dataset_get_t get_type, hid_t dxpl_id, void **req,
+                                     va_list arguments);
+static herr_t H5VL_async_dataset_specific(void *obj, H5VL_dataset_specific_t specific_type, hid_t dxpl_id,
+                                          void **req, va_list arguments);
+static herr_t H5VL_async_dataset_optional(void *obj, H5VL_dataset_optional_t opt_type, hid_t dxpl_id,
+                                          void **req, va_list arguments);
 static herr_t H5VL_async_dataset_close(void *dset, hid_t dxpl_id, void **req);
 
 /* Datatype callbacks */
-static void *H5VL_async_datatype_commit(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t type_id, hid_t lcpl_id, hid_t tcpl_id, hid_t tapl_id, hid_t dxpl_id, void **req);
-static void *H5VL_async_datatype_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t tapl_id, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_datatype_get(void *dt, H5VL_datatype_get_t get_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_datatype_specific(void *obj, H5VL_datatype_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_datatype_optional(void *obj, H5VL_datatype_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments);
+static void  *H5VL_async_datatype_commit(void *obj, const H5VL_loc_params_t *loc_params, const char *name,
+                                         hid_t type_id, hid_t lcpl_id, hid_t tcpl_id, hid_t tapl_id,
+                                         hid_t dxpl_id, void **req);
+static void  *H5VL_async_datatype_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name,
+                                       hid_t tapl_id, hid_t dxpl_id, void **req);
+static herr_t H5VL_async_datatype_get(void *dt, H5VL_datatype_get_t get_type, hid_t dxpl_id, void **req,
+                                      va_list arguments);
+static herr_t H5VL_async_datatype_specific(void *obj, H5VL_datatype_specific_t specific_type, hid_t dxpl_id,
+                                           void **req, va_list arguments);
+static herr_t H5VL_async_datatype_optional(void *obj, H5VL_datatype_optional_t opt_type, hid_t dxpl_id,
+                                           void **req, va_list arguments);
 static herr_t H5VL_async_datatype_close(void *dt, hid_t dxpl_id, void **req);
 
 /* File callbacks */
-static void *H5VL_async_file_create(const char *name, unsigned flags, hid_t fcpl_id, hid_t fapl_id, hid_t dxpl_id, void **req);
+static void *H5VL_async_file_create(const char *name, unsigned flags, hid_t fcpl_id, hid_t fapl_id,
+                                    hid_t dxpl_id, void **req);
 static void *H5VL_async_file_open(const char *name, unsigned flags, hid_t fapl_id, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_file_get(void *file, H5VL_file_get_t get_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_file_specific(void *file, H5VL_file_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_file_optional(void *file, H5VL_file_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments);
+static herr_t H5VL_async_file_get(void *file, H5VL_file_get_t get_type, hid_t dxpl_id, void **req,
+                                  va_list arguments);
+static herr_t H5VL_async_file_specific(void *file, H5VL_file_specific_t specific_type, hid_t dxpl_id,
+                                       void **req, va_list arguments);
+static herr_t H5VL_async_file_optional(void *file, H5VL_file_optional_t opt_type, hid_t dxpl_id, void **req,
+                                       va_list arguments);
 static herr_t H5VL_async_file_close(void *file, hid_t dxpl_id, void **req);
 
 /* Group callbacks */
-static void *H5VL_async_group_create(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t lcpl_id, hid_t gcpl_id, hid_t gapl_id, hid_t dxpl_id, void **req);
-static void *H5VL_async_group_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t gapl_id, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_group_get(void *obj, H5VL_group_get_t get_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_group_specific(void *obj, H5VL_group_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_group_optional(void *obj, H5VL_group_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments);
+static void  *H5VL_async_group_create(void *obj, const H5VL_loc_params_t *loc_params, const char *name,
+                                      hid_t lcpl_id, hid_t gcpl_id, hid_t gapl_id, hid_t dxpl_id, void **req);
+static void  *H5VL_async_group_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name,
+                                    hid_t gapl_id, hid_t dxpl_id, void **req);
+static herr_t H5VL_async_group_get(void *obj, H5VL_group_get_t get_type, hid_t dxpl_id, void **req,
+                                   va_list arguments);
+static herr_t H5VL_async_group_specific(void *obj, H5VL_group_specific_t specific_type, hid_t dxpl_id,
+                                        void **req, va_list arguments);
+static herr_t H5VL_async_group_optional(void *obj, H5VL_group_optional_t opt_type, hid_t dxpl_id, void **req,
+                                        va_list arguments);
 static herr_t H5VL_async_group_close(void *grp, hid_t dxpl_id, void **req);
 
 /* Link callbacks */
-static herr_t H5VL_async_link_create(H5VL_link_create_type_t create_type, void *obj, const H5VL_loc_params_t *loc_params, hid_t lcpl_id, hid_t lapl_id, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_link_copy(void *src_obj, const H5VL_loc_params_t *loc_params1, void *dst_obj, const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_link_move(void *src_obj, const H5VL_loc_params_t *loc_params1, void *dst_obj, const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_link_get(void *obj, const H5VL_loc_params_t *loc_params, H5VL_link_get_t get_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_link_specific(void *obj, const H5VL_loc_params_t *loc_params, H5VL_link_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_link_optional(void *obj, H5VL_link_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments);
+static herr_t H5VL_async_link_create(H5VL_link_create_type_t create_type, void *obj,
+                                     const H5VL_loc_params_t *loc_params, hid_t lcpl_id, hid_t lapl_id,
+                                     hid_t dxpl_id, void **req, va_list arguments);
+static herr_t H5VL_async_link_copy(void *src_obj, const H5VL_loc_params_t *loc_params1, void *dst_obj,
+                                   const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id,
+                                   hid_t dxpl_id, void **req);
+static herr_t H5VL_async_link_move(void *src_obj, const H5VL_loc_params_t *loc_params1, void *dst_obj,
+                                   const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id,
+                                   hid_t dxpl_id, void **req);
+static herr_t H5VL_async_link_get(void *obj, const H5VL_loc_params_t *loc_params, H5VL_link_get_t get_type,
+                                  hid_t dxpl_id, void **req, va_list arguments);
+static herr_t H5VL_async_link_specific(void *obj, const H5VL_loc_params_t *loc_params,
+                                       H5VL_link_specific_t specific_type, hid_t dxpl_id, void **req,
+                                       va_list arguments);
+static herr_t H5VL_async_link_optional(void *obj, H5VL_link_optional_t opt_type, hid_t dxpl_id, void **req,
+                                       va_list arguments);
 
 /* Object callbacks */
-static void *H5VL_async_object_open(void *obj, const H5VL_loc_params_t *loc_params, H5I_type_t *opened_type, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_object_copy(void *src_obj, const H5VL_loc_params_t *src_loc_params, const char *src_name, void *dst_obj, const H5VL_loc_params_t *dst_loc_params, const char *dst_name, hid_t ocpypl_id, hid_t lcpl_id, hid_t dxpl_id, void **req);
-static herr_t H5VL_async_object_get(void *obj, const H5VL_loc_params_t *loc_params, H5VL_object_get_t get_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_object_specific(void *obj, const H5VL_loc_params_t *loc_params, H5VL_object_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments);
-static herr_t H5VL_async_object_optional(void *obj, H5VL_object_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments);
+static void  *H5VL_async_object_open(void *obj, const H5VL_loc_params_t *loc_params, H5I_type_t *opened_type,
+                                     hid_t dxpl_id, void **req);
+static herr_t H5VL_async_object_copy(void *src_obj, const H5VL_loc_params_t *src_loc_params,
+                                     const char *src_name, void *dst_obj,
+                                     const H5VL_loc_params_t *dst_loc_params, const char *dst_name,
+                                     hid_t ocpypl_id, hid_t lcpl_id, hid_t dxpl_id, void **req);
+static herr_t H5VL_async_object_get(void *obj, const H5VL_loc_params_t *loc_params,
+                                    H5VL_object_get_t get_type, hid_t dxpl_id, void **req, va_list arguments);
+static herr_t H5VL_async_object_specific(void *obj, const H5VL_loc_params_t *loc_params,
+                                         H5VL_object_specific_t specific_type, hid_t dxpl_id, void **req,
+                                         va_list arguments);
+static herr_t H5VL_async_object_optional(void *obj, H5VL_object_optional_t opt_type, hid_t dxpl_id,
+                                         void **req, va_list arguments);
 
 /* Container/connector introspection callbacks */
-static herr_t H5VL_async_introspect_get_conn_cls(void *obj, H5VL_get_conn_lvl_t lvl, const H5VL_class_t **conn_cls);
+static herr_t H5VL_async_introspect_get_conn_cls(void *obj, H5VL_get_conn_lvl_t lvl,
+                                                 const H5VL_class_t **conn_cls);
 static herr_t H5VL_async_introspect_get_cap_flags(const void *info, unsigned *cap_flags);
 static herr_t H5VL_async_introspect_opt_query(void *obj, H5VL_subclass_t cls, int opt_type, uint64_t *flags);
 
@@ -679,20 +726,26 @@ static herr_t H5VL_async_introspect_opt_query(void *obj, H5VL_subclass_t cls, in
 static herr_t H5VL_async_request_wait(void *req, uint64_t timeout, H5VL_request_status_t *status);
 static herr_t H5VL_async_request_notify(void *obj, H5VL_request_notify_t cb, void *ctx);
 static herr_t H5VL_async_request_cancel(void *req, H5VL_request_status_t *status);
-static herr_t H5VL_async_request_specific(void *req, H5VL_request_specific_t specific_type, va_list arguments);
+static herr_t H5VL_async_request_specific(void *req, H5VL_request_specific_t specific_type,
+                                          va_list arguments);
 static herr_t H5VL_async_request_optional(void *req, H5VL_request_optional_t opt_type, va_list arguments);
 static herr_t H5VL_async_request_free(void *req);
 
 /* Blob callbacks */
 static herr_t H5VL_async_blob_put(void *obj, const void *buf, size_t size, void *blob_id, void *ctx);
 static herr_t H5VL_async_blob_get(void *obj, const void *blob_id, void *buf, size_t size, void *ctx);
-static herr_t H5VL_async_blob_specific(void *obj, void *blob_id, H5VL_blob_specific_t specific_type, va_list arguments);
-static herr_t H5VL_async_blob_optional(void *obj, void *blob_id, H5VL_blob_optional_t opt_type, va_list arguments);
+static herr_t H5VL_async_blob_specific(void *obj, void *blob_id, H5VL_blob_specific_t specific_type,
+                                       va_list arguments);
+static herr_t H5VL_async_blob_optional(void *obj, void *blob_id, H5VL_blob_optional_t opt_type,
+                                       va_list arguments);
 
 /* Token callbacks */
-static herr_t H5VL_async_token_cmp(void *obj, const H5O_token_t *token1, const H5O_token_t *token2, int *cmp_value);
-static herr_t H5VL_async_token_to_str(void *obj, H5I_type_t obj_type, const H5O_token_t *token, char **token_str);
-static herr_t H5VL_async_token_from_str(void *obj, H5I_type_t obj_type, const char *token_str, H5O_token_t *token);
+static herr_t H5VL_async_token_cmp(void *obj, const H5O_token_t *token1, const H5O_token_t *token2,
+                                   int *cmp_value);
+static herr_t H5VL_async_token_to_str(void *obj, H5I_type_t obj_type, const H5O_token_t *token,
+                                      char **token_str);
+static herr_t H5VL_async_token_from_str(void *obj, H5I_type_t obj_type, const char *token_str,
+                                        H5O_token_t *token);
 
 /* Generic optional callback */
 static herr_t H5VL_async_optional(void *obj, int op_type, hid_t dxpl_id, void **req, va_list arguments);
@@ -703,129 +756,146 @@ static herr_t H5VL_async_optional(void *obj, int op_type, hid_t dxpl_id, void **
 
 /* async VOL connector class struct */
 static const H5VL_class_t H5VL_async_g = {
-    H5VL_VERSION,                            /* VOL class struct version */
-    (H5VL_class_value_t)H5VL_ASYNC_VALUE,    /* value        */
-    H5VL_ASYNC_NAME,                         /* name         */
-    H5VL_ASYNC_VERSION,                      /* connector version */
-    H5VL_CAP_FLAG_ASYNC,                     /* capability flags */
-    H5VL_async_init,                         /* initialize   */
-    H5VL_async_term,                         /* terminate    */
-    {   /* info_cls */
-        sizeof(H5VL_async_info_t),           /* size    */
-        H5VL_async_info_copy,                /* copy    */
-        H5VL_async_info_cmp,                 /* compare */
-        H5VL_async_info_free,                /* free    */
-        H5VL_async_info_to_str,              /* to_str  */
-        H5VL_async_str_to_info               /* from_str */
+    H5VL_VERSION,                         /* VOL class struct version */
+    (H5VL_class_value_t)H5VL_ASYNC_VALUE, /* value        */
+    H5VL_ASYNC_NAME,                      /* name         */
+    H5VL_ASYNC_VERSION,                   /* connector version */
+    H5VL_CAP_FLAG_ASYNC,                  /* capability flags */
+    H5VL_async_init,                      /* initialize   */
+    H5VL_async_term,                      /* terminate    */
+    {
+        /* info_cls */
+        sizeof(H5VL_async_info_t), /* size    */
+        H5VL_async_info_copy,      /* copy    */
+        H5VL_async_info_cmp,       /* compare */
+        H5VL_async_info_free,      /* free    */
+        H5VL_async_info_to_str,    /* to_str  */
+        H5VL_async_str_to_info     /* from_str */
     },
-    {   /* wrap_cls */
-        H5VL_async_get_object,               /* get_object   */
-        H5VL_async_get_wrap_ctx,             /* get_wrap_ctx */
-        H5VL_async_wrap_object,              /* wrap_object  */
-        H5VL_async_unwrap_object,            /* unwrap_object */
-        H5VL_async_free_wrap_ctx             /* free_wrap_ctx */
+    {
+        /* wrap_cls */
+        H5VL_async_get_object,    /* get_object   */
+        H5VL_async_get_wrap_ctx,  /* get_wrap_ctx */
+        H5VL_async_wrap_object,   /* wrap_object  */
+        H5VL_async_unwrap_object, /* unwrap_object */
+        H5VL_async_free_wrap_ctx  /* free_wrap_ctx */
     },
-    {   /* attribute_cls */
-        H5VL_async_attr_create,              /* create */
-        H5VL_async_attr_open,                /* open */
-        H5VL_async_attr_read,                /* read */
-        H5VL_async_attr_write,               /* write */
-        H5VL_async_attr_get,                 /* get */
-        H5VL_async_attr_specific,            /* specific */
-        H5VL_async_attr_optional,            /* optional */
-        H5VL_async_attr_close                /* close */
+    {
+        /* attribute_cls */
+        H5VL_async_attr_create,   /* create */
+        H5VL_async_attr_open,     /* open */
+        H5VL_async_attr_read,     /* read */
+        H5VL_async_attr_write,    /* write */
+        H5VL_async_attr_get,      /* get */
+        H5VL_async_attr_specific, /* specific */
+        H5VL_async_attr_optional, /* optional */
+        H5VL_async_attr_close     /* close */
     },
-    {   /* dataset_cls */
-        H5VL_async_dataset_create,           /* create */
-        H5VL_async_dataset_open,             /* open */
-        H5VL_async_dataset_read,             /* read */
-        H5VL_async_dataset_write,            /* write */
-        H5VL_async_dataset_get,              /* get */
-        H5VL_async_dataset_specific,         /* specific */
-        H5VL_async_dataset_optional,         /* optional */
-        H5VL_async_dataset_close             /* close */
+    {
+        /* dataset_cls */
+        H5VL_async_dataset_create,   /* create */
+        H5VL_async_dataset_open,     /* open */
+        H5VL_async_dataset_read,     /* read */
+        H5VL_async_dataset_write,    /* write */
+        H5VL_async_dataset_get,      /* get */
+        H5VL_async_dataset_specific, /* specific */
+        H5VL_async_dataset_optional, /* optional */
+        H5VL_async_dataset_close     /* close */
     },
-    {   /* datatype_cls */
-        H5VL_async_datatype_commit,          /* commit */
-        H5VL_async_datatype_open,            /* open */
-        H5VL_async_datatype_get,             /* get_size */
-        H5VL_async_datatype_specific,        /* specific */
-        H5VL_async_datatype_optional,        /* optional */
-        H5VL_async_datatype_close            /* close */
+    {
+        /* datatype_cls */
+        H5VL_async_datatype_commit,   /* commit */
+        H5VL_async_datatype_open,     /* open */
+        H5VL_async_datatype_get,      /* get_size */
+        H5VL_async_datatype_specific, /* specific */
+        H5VL_async_datatype_optional, /* optional */
+        H5VL_async_datatype_close     /* close */
     },
-    {   /* file_cls */
-        H5VL_async_file_create,              /* create */
-        H5VL_async_file_open,                /* open */
-        H5VL_async_file_get,                 /* get */
-        H5VL_async_file_specific,            /* specific */
-        H5VL_async_file_optional,            /* optional */
-        H5VL_async_file_close                /* close */
+    {
+        /* file_cls */
+        H5VL_async_file_create,   /* create */
+        H5VL_async_file_open,     /* open */
+        H5VL_async_file_get,      /* get */
+        H5VL_async_file_specific, /* specific */
+        H5VL_async_file_optional, /* optional */
+        H5VL_async_file_close     /* close */
     },
-    {   /* group_cls */
-        H5VL_async_group_create,             /* create */
-        H5VL_async_group_open,               /* open */
-        H5VL_async_group_get,                /* get */
-        H5VL_async_group_specific,           /* specific */
-        H5VL_async_group_optional,           /* optional */
-        H5VL_async_group_close               /* close */
+    {
+        /* group_cls */
+        H5VL_async_group_create,   /* create */
+        H5VL_async_group_open,     /* open */
+        H5VL_async_group_get,      /* get */
+        H5VL_async_group_specific, /* specific */
+        H5VL_async_group_optional, /* optional */
+        H5VL_async_group_close     /* close */
     },
-    {   /* link_cls */
-        H5VL_async_link_create,              /* create */
-        H5VL_async_link_copy,                /* copy */
-        H5VL_async_link_move,                /* move */
-        H5VL_async_link_get,                 /* get */
-        H5VL_async_link_specific,            /* specific */
-        H5VL_async_link_optional             /* optional */
+    {
+        /* link_cls */
+        H5VL_async_link_create,   /* create */
+        H5VL_async_link_copy,     /* copy */
+        H5VL_async_link_move,     /* move */
+        H5VL_async_link_get,      /* get */
+        H5VL_async_link_specific, /* specific */
+        H5VL_async_link_optional  /* optional */
     },
-    {   /* object_cls */
-        H5VL_async_object_open,              /* open */
-        H5VL_async_object_copy,              /* copy */
-        H5VL_async_object_get,               /* get */
-        H5VL_async_object_specific,          /* specific */
-        H5VL_async_object_optional           /* optional */
+    {
+        /* object_cls */
+        H5VL_async_object_open,     /* open */
+        H5VL_async_object_copy,     /* copy */
+        H5VL_async_object_get,      /* get */
+        H5VL_async_object_specific, /* specific */
+        H5VL_async_object_optional  /* optional */
     },
-    {   /* introspect_cls */
+    {
+        /* introspect_cls */
         H5VL_async_introspect_get_conn_cls,  /* get_conn_cls */
         H5VL_async_introspect_get_cap_flags, /* get_cap_flags */
         H5VL_async_introspect_opt_query,     /* opt_query */
     },
-    {   /* request_cls */
-        H5VL_async_request_wait,             /* wait */
-        H5VL_async_request_notify,           /* notify */
-        H5VL_async_request_cancel,           /* cancel */
-        H5VL_async_request_specific,         /* specific */
-        H5VL_async_request_optional,         /* optional */
-        H5VL_async_request_free              /* free */
+    {
+        /* request_cls */
+        H5VL_async_request_wait,     /* wait */
+        H5VL_async_request_notify,   /* notify */
+        H5VL_async_request_cancel,   /* cancel */
+        H5VL_async_request_specific, /* specific */
+        H5VL_async_request_optional, /* optional */
+        H5VL_async_request_free      /* free */
     },
-    {   /* blob_cls */
-        H5VL_async_blob_put,                 /* put */
-        H5VL_async_blob_get,                 /* get */
-        H5VL_async_blob_specific,            /* specific */
-        H5VL_async_blob_optional             /* optional */
+    {
+        /* blob_cls */
+        H5VL_async_blob_put,      /* put */
+        H5VL_async_blob_get,      /* get */
+        H5VL_async_blob_specific, /* specific */
+        H5VL_async_blob_optional  /* optional */
     },
-    {   /* token_cls */
-        H5VL_async_token_cmp,                /* cmp */
-        H5VL_async_token_to_str,             /* to_str */
-        H5VL_async_token_from_str            /* from_str */
+    {
+        /* token_cls */
+        H5VL_async_token_cmp,     /* cmp */
+        H5VL_async_token_to_str,  /* to_str */
+        H5VL_async_token_from_str /* from_str */
     },
-    H5VL_async_optional                      /* optional */
+    H5VL_async_optional /* optional */
 };
 
 /* Operation values for new API routines */
 /* These are initialized in the VOL connector's 'init' callback at runtime.
  *      It's good practice to reset them back to -1 in the 'term' callback.
  */
-static int H5VL_async_file_wait_op_g = -1;
-static int H5VL_async_dataset_wait_op_g = -1;
-static int H5VL_async_file_start_op_g = -1;
+static int H5VL_async_file_wait_op_g     = -1;
+static int H5VL_async_dataset_wait_op_g  = -1;
+static int H5VL_async_file_start_op_g    = -1;
 static int H5VL_async_dataset_start_op_g = -1;
-static int H5VL_async_file_delay_op_g = -1;
+static int H5VL_async_file_delay_op_g    = -1;
 static int H5VL_async_dataset_delay_op_g = -1;
 
-H5PL_type_t H5PLget_plugin_type(void) {
+H5PL_type_t
+H5PLget_plugin_type(void)
+{
     return H5PL_TYPE_VOL;
 }
-const void *H5PLget_plugin_info(void) {
+const void *
+H5PLget_plugin_info(void)
+{
     return &H5VL_async_g;
 }
 
@@ -833,10 +903,10 @@ static herr_t
 async_init(hid_t vipl_id)
 {
     herr_t ret_val = 1;
-    int abt_ret;
+    int    abt_ret;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] Success with async vol registration\n");
+    fprintf(stderr, "  [ASYNC VOL DBG] Success with async vol registration\n");
 #endif
 
     /* Only init argobots once */
@@ -920,7 +990,7 @@ async_term(void)
 
     ret_val = async_instance_finalize();
     if (ret_val < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_instance_finalize\n");
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_instance_finalize\n");
         return -1;
     }
 
@@ -941,10 +1011,10 @@ async_term(void)
         ret_val = -1;
         goto done;
     }
-    #ifdef ENABLE_DBG_MSG
+#ifdef ENABLE_DBG_MSG
     else
         fprintf(stderr, "  [ASYNC VOL DBG] Success with Argobots finalize\n");
-    #endif
+#endif
 
 done:
     return ret_val;
@@ -954,16 +1024,17 @@ done:
 static herr_t
 async_instance_init(int backing_thread_count)
 {
-    herr_t hg_ret = 0;
+    herr_t            hg_ret = 0;
     async_instance_t *aid;
-    ABT_pool pool;
-    ABT_xstream self_xstream;
-    ABT_xstream *progress_xstreams = NULL;
-    ABT_sched *progress_scheds = NULL;
-    int abt_ret, i;
-    const char *env_var;
+    ABT_pool          pool;
+    ABT_xstream       self_xstream;
+    ABT_xstream      *progress_xstreams = NULL;
+    ABT_sched        *progress_scheds   = NULL;
+    int               abt_ret, i;
+    const char       *env_var;
 
-    if (backing_thread_count < 0) return -1;
+    if (backing_thread_count < 0)
+        return -1;
 
     if (NULL != async_instance_g)
         return 1;
@@ -981,7 +1052,7 @@ async_instance_init(int backing_thread_count)
         return -1;
     }
 
-    aid = (async_instance_t*)calloc(1, sizeof(*aid));
+    aid = (async_instance_t *)calloc(1, sizeof(*aid));
     if (aid == NULL) {
         hg_ret = -1;
         goto done;
@@ -997,7 +1068,7 @@ async_instance_init(int backing_thread_count)
 
     if (backing_thread_count == 0) {
         aid->num_xstreams = 0;
-        abt_ret = ABT_xstream_self(&self_xstream);
+        abt_ret           = ABT_xstream_self(&self_xstream);
         if (abt_ret != ABT_SUCCESS) {
             free(aid);
             hg_ret = -1;
@@ -1018,7 +1089,7 @@ async_instance_init(int backing_thread_count)
             goto done;
         }
 
-        progress_scheds = (ABT_sched*)calloc(backing_thread_count, sizeof(ABT_sched));
+        progress_scheds = (ABT_sched *)calloc(backing_thread_count, sizeof(ABT_sched));
         if (progress_scheds == NULL) {
             free(progress_xstreams);
             free(aid);
@@ -1028,7 +1099,7 @@ async_instance_init(int backing_thread_count)
 
         /* All xstreams share one pool */
         abt_ret = ABT_pool_create_basic(ABT_POOL_FIFO_WAIT, ABT_POOL_ACCESS_MPMC, ABT_TRUE, &pool);
-        if(abt_ret != ABT_SUCCESS) {
+        if (abt_ret != ABT_SUCCESS) {
             free(progress_xstreams);
             free(progress_scheds);
             free(aid);
@@ -1036,10 +1107,10 @@ async_instance_init(int backing_thread_count)
             goto done;
         }
 
-        for(i = 0; i < backing_thread_count; i++) {
+        for (i = 0; i < backing_thread_count; i++) {
             /* abt_ret = ABT_sched_create_basic(ABT_SCHED_BASIC, 1, &pool, */
-            abt_ret = ABT_sched_create_basic(ABT_SCHED_BASIC_WAIT, 1, &pool,
-                                             ABT_SCHED_CONFIG_NULL, &progress_scheds[i]);
+            abt_ret = ABT_sched_create_basic(ABT_SCHED_BASIC_WAIT, 1, &pool, ABT_SCHED_CONFIG_NULL,
+                                             &progress_scheds[i]);
             if (abt_ret != ABT_SUCCESS) {
                 free(progress_xstreams);
                 free(progress_scheds);
@@ -1056,33 +1127,33 @@ async_instance_init(int backing_thread_count)
                 goto done;
             }
         } // end for
-    } // end else
+    }     // end else
 
-    aid->pool         = pool;
-    aid->xstreams     = progress_xstreams;
-    aid->num_xstreams = backing_thread_count;
+    aid->pool            = pool;
+    aid->xstreams        = progress_xstreams;
+    aid->num_xstreams    = backing_thread_count;
     aid->progress_scheds = progress_scheds;
-    aid->nfopen       = 0;
-    aid->ex_delay     = false;
-    aid->ex_fclose    = false;
-    aid->ex_gclose    = false;
-    aid->ex_dclose    = false;
-    aid->start_abt_push = false;
+    aid->nfopen          = 0;
+    aid->ex_delay        = false;
+    aid->ex_fclose       = false;
+    aid->ex_gclose       = false;
+    aid->ex_dclose       = false;
+    aid->start_abt_push  = false;
 
     // Check for delaying operations to file / group / dataset close operations
     env_var = getenv("HDF5_ASYNC_EXE_FCLOSE");
-    if (env_var && *env_var && atoi(env_var) > 0 )
+    if (env_var && *env_var && atoi(env_var) > 0)
         aid->ex_fclose = true;
     env_var = getenv("HDF5_ASYNC_EXE_GCLOSE");
-    if (env_var && *env_var && atoi(env_var) > 0 )
+    if (env_var && *env_var && atoi(env_var) > 0)
         aid->ex_gclose = true;
     env_var = getenv("HDF5_ASYNC_EXE_DCLOSE");
-    if (env_var && *env_var && atoi(env_var) > 0 )
+    if (env_var && *env_var && atoi(env_var) > 0)
         aid->ex_dclose = true;
 
     /* Set "delay execution" convenience flag, if any of the others are set */
-    if(aid->ex_fclose || aid->ex_gclose || aid->ex_dclose)
-        aid->ex_delay  = true;
+    if (aid->ex_fclose || aid->ex_gclose || aid->ex_dclose)
+        aid->ex_delay = true;
 
     async_instance_g = aid;
 
@@ -1090,9 +1161,12 @@ done:
     abt_ret = ABT_mutex_unlock(async_instance_mutex_g);
     if (abt_ret != ABT_SUCCESS) {
         fprintf(stderr, "  [ASYNC VOL ERROR] with ABT_mutex_unlock\n");
-        if (progress_xstreams) free(progress_xstreams);
-        if (progress_scheds)   free(progress_scheds);
-        if (aid)               free(aid);
+        if (progress_xstreams)
+            free(progress_xstreams);
+        if (progress_scheds)
+            free(progress_scheds);
+        if (aid)
+            free(aid);
         return -1;
     }
 
@@ -1110,57 +1184,63 @@ H5VL_async_init(hid_t __attribute__((unused)) vipl_id)
         int n_thread = ASYNC_VOL_DEFAULT_NTHREAD;
 
         if (async_instance_init(n_thread) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] with async_instance_init\n");
+            fprintf(stderr, "  [ASYNC VOL ERROR] with async_instance_init\n");
             return -1;
         }
     }
 
     /* Register operation values for new API routines to use for operations */
     assert(-1 == H5VL_async_file_wait_op_g);
-    if(H5VLregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_WAIT, &H5VL_async_file_wait_op_g) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
-        return(-1);
+    if (H5VLregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_WAIT, &H5VL_async_file_wait_op_g) <
+        0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
+        return (-1);
     }
     assert(-1 != H5VL_async_file_wait_op_g);
 
     assert(-1 == H5VL_async_dataset_wait_op_g);
-    if(H5VLregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_WAIT, &H5VL_async_dataset_wait_op_g) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
-        return(-1);
+    if (H5VLregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_WAIT,
+                                   &H5VL_async_dataset_wait_op_g) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
+        return (-1);
     }
     assert(-1 != H5VL_async_dataset_wait_op_g);
 
     assert(-1 == H5VL_async_file_start_op_g);
-    if(H5VLregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_START, &H5VL_async_file_start_op_g) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
-        return(-1);
+    if (H5VLregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_START, &H5VL_async_file_start_op_g) <
+        0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
+        return (-1);
     }
     assert(-1 != H5VL_async_file_start_op_g);
 
     assert(-1 == H5VL_async_dataset_start_op_g);
-    if(H5VLregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_START, &H5VL_async_dataset_start_op_g) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
-        return(-1);
+    if (H5VLregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_START,
+                                   &H5VL_async_dataset_start_op_g) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
+        return (-1);
     }
     assert(-1 != H5VL_async_dataset_start_op_g);
 
     assert(-1 == H5VL_async_file_delay_op_g);
-    if(H5VLregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_DELAY, &H5VL_async_file_delay_op_g) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
-        return(-1);
+    if (H5VLregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_DELAY, &H5VL_async_file_delay_op_g) <
+        0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
+        return (-1);
     }
     assert(-1 != H5VL_async_file_delay_op_g);
 
     assert(-1 == H5VL_async_dataset_delay_op_g);
-    if(H5VLregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_DELAY, &H5VL_async_dataset_delay_op_g) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
-        return(-1);
+    if (H5VLregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_DELAY,
+                                   &H5VL_async_dataset_delay_op_g) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5VLregister_opt_operation\n");
+        return (-1);
     }
     assert(-1 != H5VL_async_dataset_delay_op_g);
 
     /* Singleton register error class */
     if (H5I_INVALID_HID == async_error_class_g) {
-        if((async_error_class_g = H5Eregister_class("Async VOL", "Async VOL", "0.1")) < 0) {
+        if ((async_error_class_g = H5Eregister_class("Async VOL", "Async VOL", "0.1")) < 0) {
             fprintf(stderr, "  [ASYNC VOL ERROR] with H5Eregister_class\n");
             return -1;
         }
@@ -1172,10 +1252,10 @@ H5VL_async_init(hid_t __attribute__((unused)) vipl_id)
 static void
 async_waitall(void)
 {
-    int sleeptime = 100000;
-    size_t size = 1;
+    int    sleeptime = 100000;
+    size_t size      = 1;
 
-    while(async_instance_g && (async_instance_g->nfopen > 0 || size > 0)) {
+    while (async_instance_g && (async_instance_g->nfopen > 0 || size > 0)) {
 
         usleep(sleeptime);
 
@@ -1197,7 +1277,7 @@ H5VL_async_term(void)
     herr_t ret_val = 0;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] ASYNC VOL terminate\n");
+    fprintf(stderr, "  [ASYNC VOL LOG] ASYNC VOL terminate\n");
 #endif
 
     /* Wait for all operations to complete */
@@ -1207,41 +1287,41 @@ H5VL_async_term(void)
     async_term();
 
     /* Reset operation values for new "API" routines */
-    if(-1 != H5VL_async_file_wait_op_g) {
-        if(H5VLunregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_WAIT) < 0)
-            return(-1);
+    if (-1 != H5VL_async_file_wait_op_g) {
+        if (H5VLunregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_WAIT) < 0)
+            return (-1);
         H5VL_async_file_wait_op_g = (-1);
     } /* end if */
-    if(-1 != H5VL_async_dataset_wait_op_g) {
-        if(H5VLunregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_WAIT) < 0)
-            return(-1);
+    if (-1 != H5VL_async_dataset_wait_op_g) {
+        if (H5VLunregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_WAIT) < 0)
+            return (-1);
         H5VL_async_dataset_wait_op_g = (-1);
     } /* end if */
-    if(-1 != H5VL_async_file_start_op_g) {
-        if(H5VLunregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_START) < 0)
-            return(-1);
+    if (-1 != H5VL_async_file_start_op_g) {
+        if (H5VLunregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_START) < 0)
+            return (-1);
         H5VL_async_file_start_op_g = (-1);
     } /* end if */
-    if(-1 != H5VL_async_dataset_start_op_g) {
-        if(H5VLunregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_START) < 0)
-            return(-1);
+    if (-1 != H5VL_async_dataset_start_op_g) {
+        if (H5VLunregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_START) < 0)
+            return (-1);
         H5VL_async_dataset_start_op_g = (-1);
     } /* end if */
-    if(-1 != H5VL_async_file_delay_op_g) {
-        if(H5VLunregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_DELAY) < 0)
-            return(-1);
+    if (-1 != H5VL_async_file_delay_op_g) {
+        if (H5VLunregister_opt_operation(H5VL_SUBCLS_FILE, H5VL_ASYNC_DYN_FILE_DELAY) < 0)
+            return (-1);
         H5VL_async_file_delay_op_g = (-1);
     } /* end if */
-    if(-1 != H5VL_async_dataset_delay_op_g) {
-        if(H5VLunregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_DELAY) < 0)
-            return(-1);
+    if (-1 != H5VL_async_dataset_delay_op_g) {
+        if (H5VLunregister_opt_operation(H5VL_SUBCLS_DATASET, H5VL_ASYNC_DYN_DATASET_DELAY) < 0)
+            return (-1);
         H5VL_async_dataset_delay_op_g = (-1);
     } /* end if */
 
     /* Unregister error class */
-    if(H5I_INVALID_HID != async_error_class_g) {
+    if (H5I_INVALID_HID != async_error_class_g) {
         if (H5Eunregister_class(async_error_class_g) < 0)
-            fprintf(stderr,"  [ASYNC VOL ERROR] ASYNC VOL unregister error class failed\n");
+            fprintf(stderr, "  [ASYNC VOL ERROR] ASYNC VOL unregister error class failed\n");
         async_error_class_g = H5I_INVALID_HID;
     }
 
@@ -1253,7 +1333,7 @@ create_async_task(void)
 {
     async_task_t *async_task;
 
-    if ((async_task = (async_task_t*)calloc(1, sizeof(async_task_t))) == NULL) {
+    if ((async_task = (async_task_t *)calloc(1, sizeof(async_task_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s calloc failed\n", __func__);
         return NULL;
     }
@@ -1264,7 +1344,7 @@ create_async_task(void)
     }
 
     if (ABT_eventual_create(0, &async_task->eventual) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_eventual_create failed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s ABT_eventual_create failed\n", __func__);
         return NULL;
     }
 
@@ -1280,21 +1360,24 @@ free_async_task(async_task_t *task)
 
     ABT_mutex_lock(task->task_mutex);
 
-    if (task->args) free(task->args);
+    if (task->args)
+        free(task->args);
 
     if (ABT_eventual_free(&task->eventual) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_eventual_free\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_free\n", __func__);
         return;
     }
     /* if (task->children) free(task->children); */
-    if (task->dep_tasks) free(task->dep_tasks);
-    
-    if (task->err_stack != 0) H5Eclose_stack(task->err_stack);
+    if (task->dep_tasks)
+        free(task->dep_tasks);
+
+    if (task->err_stack != 0)
+        H5Eclose_stack(task->err_stack);
 
     ABT_mutex_unlock(task->task_mutex);
 
     if (ABT_mutex_free(&task->task_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_free\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_free\n", __func__);
         return;
     }
 
@@ -1344,20 +1427,22 @@ free_file_async_resources(H5VL_async_t *file)
     }
 
     if (file->file_task_list_mutex && ABT_mutex_lock(file->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         return;
     }
 
-    DL_FOREACH_SAFE2(file->file_async_obj->file_task_list_head, task_iter, tmp, file_list_next) {
+    DL_FOREACH_SAFE2(file->file_async_obj->file_task_list_head, task_iter, tmp, file_list_next)
+    {
         DL_DELETE2(file->file_async_obj->file_task_list_head, task_iter, file_list_prev, file_list_next);
-        // Defer the file close task free operation to later request free so H5ESwait works even after file is closed
+        // Defer the file close task free operation to later request free so H5ESwait works even after file is
+        // closed
         if (task_iter->func != async_file_close_fn && task_iter->magic == TASK_MAGIC) {
             free_async_task(task_iter);
         }
     }
 
     if (file->file_task_list_mutex && ABT_mutex_unlock(file->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         return;
     }
 
@@ -1367,7 +1452,7 @@ free_file_async_resources(H5VL_async_t *file)
     /* } */
 
     if (file->file_task_list_mutex && ABT_mutex_free(&file->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_free\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_free\n", __func__);
         return;
     }
 
@@ -1383,19 +1468,20 @@ add_to_dep_task(async_task_t *task, async_task_t *dep_task)
 
     if (task->n_dep_alloc == 0 || task->dep_tasks == NULL) {
         // Initial alloc
-        task->dep_tasks = (async_task_t**)calloc(ALLOC_INITIAL_SIZE, sizeof(async_task_t*));
+        task->dep_tasks = (async_task_t **)calloc(ALLOC_INITIAL_SIZE, sizeof(async_task_t *));
         if (NULL == task->dep_tasks) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s calloc failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s calloc failed\n", __func__);
             return -1;
         }
-        task->n_dep_alloc  = ALLOC_INITIAL_SIZE;
-        task->n_dep        = 0;
+        task->n_dep_alloc = ALLOC_INITIAL_SIZE;
+        task->n_dep       = 0;
     }
     else if (task->n_dep == task->n_dep_alloc) {
         // Need to expand alloc
-        task->dep_tasks = (async_task_t**)realloc(task->dep_tasks, task->n_dep_alloc * 2 * sizeof(async_task_t*));
-        if (task->dep_tasks== NULL) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s realloc failed\n", __func__);
+        task->dep_tasks =
+            (async_task_t **)realloc(task->dep_tasks, task->n_dep_alloc * 2 * sizeof(async_task_t *));
+        if (task->dep_tasks == NULL) {
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s realloc failed\n", __func__);
             return -1;
         }
         task->n_dep_alloc *= 2;
@@ -1410,21 +1496,21 @@ add_to_dep_task(async_task_t *task, async_task_t *dep_task)
 static herr_t
 push_task_to_abt_pool(async_qhead_t *qhead, ABT_pool pool)
 {
-    int               i, is_dep_done = 1;
+    int i, is_dep_done = 1;
     /* ABT_task_state    task_state; */
-    ABT_thread_state  thread_state;
+    ABT_thread_state thread_state;
     /* ABT_thread        my_thread; */
-    async_task_t      *task_elt, *task_tmp, *task_list;
+    async_task_t *task_elt, *task_tmp, *task_list;
     /* async_task_list_t *tmp; */
 
     assert(qhead);
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] entering %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] entering %s \n", __func__);
 #endif
 
     if (ABT_mutex_lock(qhead->head_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         return -1;
     }
 
@@ -1432,9 +1518,10 @@ push_task_to_abt_pool(async_qhead_t *qhead, ABT_pool pool)
         goto done;
 
     task_list = qhead->queue->task_list;
-    DL_FOREACH_SAFE(task_list, task_elt, task_tmp) {
+    DL_FOREACH_SAFE(task_list, task_elt, task_tmp)
+    {
         is_dep_done = 1;
-        if (qhead->queue->type  == DEPENDENT) {
+        if (qhead->queue->type == DEPENDENT) {
             // Check if depenent tasks are finished
             for (i = 0; i < task_elt->n_dep; i++) {
 
@@ -1445,9 +1532,9 @@ push_task_to_abt_pool(async_qhead_t *qhead, ABT_pool pool)
                 /*     H5Epush(task_elt->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, */
                 /*         H5E_VOL, H5E_CANTCREATE, "Parent task failed"); */
 
-/* #ifdef PRINT_ERROR_STACK */
+                /* #ifdef PRINT_ERROR_STACK */
                 /*     H5Eprint2(task_elt->err_stack, stderr); */
-/* #endif */
+                /* #endif */
                 /*     DL_DELETE(qhead->queue->task_list, task_elt); */
                 /*     task_elt->prev = NULL; */
                 /*     task_elt->next = NULL; */
@@ -1460,18 +1547,22 @@ push_task_to_abt_pool(async_qhead_t *qhead, ABT_pool pool)
                     /* if (task_elt->dep_tasks[i]->abt_thread == my_thread) { */
                     /*     continue; */
                     /* } */
-                    if (ABT_thread_get_state(task_elt->dep_tasks[i]->abt_thread, &thread_state) != ABT_SUCCESS) {
-                        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_thread_get_state\n", __func__);
+                    if (ABT_thread_get_state(task_elt->dep_tasks[i]->abt_thread, &thread_state) !=
+                        ABT_SUCCESS) {
+                        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_thread_get_state\n", __func__);
                         return -1;
                     }
-                    /* if (ABT_task_get_state(task_elt->dep_tasks[i]->abt_task, &task_state) != ABT_SUCCESS) { */
+                    /* if (ABT_task_get_state(task_elt->dep_tasks[i]->abt_task, &task_state) != ABT_SUCCESS) {
+                     */
                     /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_task_get_state\n", __func__); */
                     /*     return -1; */
                     /* } */
-                    if (thread_state != ABT_THREAD_STATE_TERMINATED && thread_state != ABT_THREAD_STATE_RUNNING && thread_state != ABT_THREAD_STATE_READY) {
+                    if (thread_state != ABT_THREAD_STATE_TERMINATED &&
+                        thread_state != ABT_THREAD_STATE_RUNNING && thread_state != ABT_THREAD_STATE_READY) {
                         is_dep_done = 0;
 #ifdef ENABLE_DBG_MSG
-                        fprintf(stderr,"  [ASYNC VOL DBG] dependent task [%p] not finished\n", task_elt->dep_tasks[i]->func);
+                        fprintf(stderr, "  [ASYNC VOL DBG] dependent task [%p] not finished\n",
+                                task_elt->dep_tasks[i]->func);
 #endif
                         break;
                     }
@@ -1483,15 +1574,18 @@ push_task_to_abt_pool(async_qhead_t *qhead, ABT_pool pool)
             continue;
 
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] push task [%p] to Argobots pool\n", task_elt->func);
+        fprintf(stderr, "  [ASYNC VOL DBG] push task [%p] to Argobots pool\n", task_elt->func);
 #endif
 
-        if (ABT_thread_create(pool, task_elt->func, task_elt, ABT_THREAD_ATTR_NULL, &task_elt->abt_thread) != ABT_SUCCESS) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_thread_create failed for %p\n", __func__, task_elt->func);
+        if (ABT_thread_create(pool, task_elt->func, task_elt, ABT_THREAD_ATTR_NULL, &task_elt->abt_thread) !=
+            ABT_SUCCESS) {
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                    task_elt->func);
             break;
         }
         /* if (ABT_task_create(pool, task_elt->func, task_elt, &task_elt->abt_task) != ABT_SUCCESS) { */
-        /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_task_create failed for %p\n", __func__, task_elt->func); */
+        /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_task_create failed for %p\n", __func__,
+         * task_elt->func); */
         /*     break; */
         /* } */
         task_elt->in_abt_pool = 1;
@@ -1513,7 +1607,7 @@ push_task_to_abt_pool(async_qhead_t *qhead, ABT_pool pool)
 
 done:
     if (ABT_mutex_unlock(qhead->head_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         return -1;
     }
 
@@ -1524,7 +1618,7 @@ done:
     /* } */
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
     return 1;
@@ -1533,20 +1627,21 @@ done:
 static int
 get_n_running_task_in_queue(async_task_t *task)
 {
-    int remaining_task = 0;
+    int              remaining_task = 0;
     ABT_thread_state thread_state;
-    async_task_t *task_elt;
+    async_task_t    *task_elt;
 
     /* if (ABT_mutex_lock(task->async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) { */
     /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__); */
     /*     return -1; */
     /* } */
 
-    DL_FOREACH2(task->async_obj->file_task_list_head, task_elt, file_list_next) {
+    DL_FOREACH2(task->async_obj->file_task_list_head, task_elt, file_list_next)
+    {
         if (task_elt->abt_thread != NULL) {
             ABT_thread_get_state(task_elt->abt_thread, &thread_state);
             if (thread_state != ABT_THREAD_STATE_TERMINATED) {
-            /* if (thread_state == ABT_THREAD_STATE_RUNNING) { */
+                /* if (thread_state == ABT_THREAD_STATE_RUNNING) { */
                 remaining_task++;
             }
         }
@@ -1560,13 +1655,15 @@ get_n_running_task_in_queue(async_task_t *task)
     return remaining_task;
 }
 
-int get_n_running_task_in_queue_obj(H5VL_async_t *async_obj)
+int
+get_n_running_task_in_queue_obj(H5VL_async_t *async_obj)
 {
-    int remaining_task = 0;
+    int              remaining_task = 0;
     ABT_thread_state thread_state;
-    async_task_t *task_elt;
+    async_task_t    *task_elt;
 
-    DL_FOREACH2(async_obj->file_task_list_head, task_elt, file_list_next) {
+    DL_FOREACH2(async_obj->file_task_list_head, task_elt, file_list_next)
+    {
         if (task_elt->magic == TASK_MAGIC && task_elt->abt_thread != NULL) {
             ABT_thread_get_state(task_elt->abt_thread, &thread_state);
             if (thread_state == ABT_THREAD_STATE_RUNNING || thread_state == ABT_THREAD_STATE_READY)
@@ -1614,16 +1711,17 @@ add_task_to_queue(async_qhead_t *qhead, async_task_t *task, task_list_qtype task
             /* is_dep = 1; */
             task_type = DEPENDENT;
             if (add_to_dep_task(task, task->parent_obj->create_task) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s add_to_dep_task failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s add_to_dep_task failed\n", __func__);
                 return -1;
             }
         }
 
-        if (task != task->async_obj->create_task && task->async_obj->is_obj_valid != 1 && task->parent_obj->create_task != task->async_obj->create_task) {
+        if (task != task->async_obj->create_task && task->async_obj->is_obj_valid != 1 &&
+            task->parent_obj->create_task != task->async_obj->create_task) {
             /* is_dep = 1; */
             task_type = DEPENDENT;
             if (add_to_dep_task(task, task->async_obj->create_task) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s add_to_dep_task failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s add_to_dep_task failed\n", __func__);
                 return -1;
             }
         }
@@ -1631,15 +1729,17 @@ add_task_to_queue(async_qhead_t *qhead, async_task_t *task, task_list_qtype task
         /* Any read/write operation must be executed after a prior write operation of same object. */
         /* Any write operation must be executed after a prior read operation of same object. */
         is_end = 0;
-        DL_FOREACH2(tail_list, task_list_elt, prev) {
+        DL_FOREACH2(tail_list, task_list_elt, prev)
+        {
             tail_task = task_list_elt->task_list == NULL ? NULL : task_list_elt->task_list->prev;
-            is_end2 = 0;
-            DL_FOREACH2(tail_task, task_elt, prev) {
+            is_end2   = 0;
+            DL_FOREACH2(tail_task, task_elt, prev)
+            {
                 if (task_elt->async_obj && task_elt->async_obj == task->async_obj &&
-                        !(task->op == READ && task_elt->op == READ)) {
+                    !(task->op == READ && task_elt->op == READ)) {
                     task_type = DEPENDENT;
                     if (add_to_dep_task(task, task_elt) < 0) {
-                        fprintf(stderr,"  [ASYNC VOL ERROR] %s add_to_dep_task failed\n", __func__);
+                        fprintf(stderr, "  [ASYNC VOL ERROR] %s add_to_dep_task failed\n", __func__);
                         return -1;
                     }
                     /* is_dep = 1; */
@@ -1656,62 +1756,65 @@ add_task_to_queue(async_qhead_t *qhead, async_task_t *task, task_list_qtype task
         }
 
         if (ABT_mutex_lock(task->async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
             return -1;
         }
-        DL_FOREACH2(task->async_obj->file_task_list_head, task_elt, file_list_next) {
+        DL_FOREACH2(task->async_obj->file_task_list_head, task_elt, file_list_next)
+        {
             if (task_elt->in_abt_pool == 1 && task_elt->async_obj && task_elt->async_obj == task->async_obj &&
-                    !(task->op == READ && task_elt->op == READ)) {
+                !(task->op == READ && task_elt->op == READ)) {
                 task_type = DEPENDENT;
                 if (add_to_dep_task(task, task_elt) < 0) {
-                    fprintf(stderr,"  [ASYNC VOL ERROR] %s add_to_dep_task failed\n", __func__);
+                    fprintf(stderr, "  [ASYNC VOL ERROR] %s add_to_dep_task failed\n", __func__);
                     return -1;
                 }
             }
         }
 
         if (ABT_mutex_unlock(task->async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
             return -1;
         }
     }
 
     /* // If regular task, add to Argobots pool for execution directly */
     /* if (task_type == REGULAR) { */
-    /*     if (ABT_thread_create(*(task->async_obj->pool_ptr), task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) { */
-    /*         fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func); */
+    /*     if (ABT_thread_create(*(task->async_obj->pool_ptr), task->func, task, ABT_THREAD_ATTR_NULL,
+     * &task->abt_thread) != ABT_SUCCESS) { */
+    /*         fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_thread_create failed for %p\n", __func__,
+     * task->func); */
     /*         return -1; */
     /*     } */
     /*     return 1; */
     /* } */
 
     if (ABT_mutex_lock(qhead->head_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         return -1;
     }
 
     // Check if the tail is of the same type, append to it if so
     if (qhead->queue && qhead->queue->prev->type == task_type && task_type != COLLECTIVE) {
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] append [%p] to %s task list\n",
-                task->func, qtype_names_g[task_type]);
+        fprintf(stderr, "  [ASYNC VOL DBG] append [%p] to %s task list\n", task->func,
+                qtype_names_g[task_type]);
 #endif
         DL_APPEND(qhead->queue->prev->task_list, task);
     }
     else {
         // Create a new task list in queue and add the current task to it
-        async_task_list_t *new_list = (async_task_list_t*)calloc(1, sizeof(async_task_list_t));
-        new_list->type = task_type;
+        async_task_list_t *new_list = (async_task_list_t *)calloc(1, sizeof(async_task_list_t));
+        new_list->type              = task_type;
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] create and append [%p] to new %s task list\n",
-                task->func, qtype_names_g[task_type]);
+        fprintf(stderr, "  [ASYNC VOL DBG] create and append [%p] to new %s task list\n", task->func,
+                qtype_names_g[task_type]);
 #endif
         DL_APPEND(new_list->task_list, task);
         DL_APPEND(qhead->queue, new_list);
     }
 
     if (ABT_mutex_unlock(qhead->head_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         return -1;
     }
 
@@ -1742,45 +1845,47 @@ dup_loc_param(H5VL_loc_params_t *dest, H5VL_loc_params_t const *loc_params)
         dest->loc_data.loc_by_idx.lapl_id = H5Pcopy(loc_params->loc_data.loc_by_idx.lapl_id);
     }
     else if (loc_params->type == H5VL_OBJECT_BY_TOKEN) {
-        ref_size = 16; // taken from H5VLnative_object.c
+        ref_size                          = 16; // taken from H5VLnative_object.c
         dest->loc_data.loc_by_token.token = malloc(ref_size);
-        memcpy((void*)(dest->loc_data.loc_by_token.token), loc_params->loc_data.loc_by_token.token, ref_size);
+        memcpy((void *)(dest->loc_data.loc_by_token.token), loc_params->loc_data.loc_by_token.token,
+               ref_size);
     }
-
 }
 
-static void free_loc_param(H5VL_loc_params_t *loc_params)
+static void
+free_loc_param(H5VL_loc_params_t *loc_params)
 {
     assert(loc_params);
 
     if (loc_params->type == H5VL_OBJECT_BY_NAME) {
-        free    ((void*)loc_params->loc_data.loc_by_name.name);
+        free((void *)loc_params->loc_data.loc_by_name.name);
         H5Pclose(loc_params->loc_data.loc_by_name.lapl_id);
     }
     else if (loc_params->type == H5VL_OBJECT_BY_IDX) {
-        free    ((void*)loc_params->loc_data.loc_by_idx.name);
+        free((void *)loc_params->loc_data.loc_by_idx.name);
         H5Pclose(loc_params->loc_data.loc_by_idx.lapl_id);
     }
     /* else if (loc_params->type == H5VL_OBJECT_BY_ADDR) { */
     /* } */
     else if (loc_params->type == H5VL_OBJECT_BY_TOKEN) {
-        free    ((void*)loc_params->loc_data.loc_by_token.token);
+        free((void *)loc_params->loc_data.loc_by_token.token);
     }
 }
 
-herr_t H5VL_async_object_wait(H5VL_async_t *async_obj)
+herr_t
+H5VL_async_object_wait(H5VL_async_t *async_obj)
 {
     /* herr_t ret_value; */
     async_task_t *task_iter;
     /* ABT_task_state state; */
     /* ABT_thread_state thread_state; */
-    hbool_t acquired = false;
+    hbool_t      acquired    = false;
     unsigned int mutex_count = 1;
-    hbool_t tmp = async_instance_g->start_abt_push;
+    hbool_t      tmp         = async_instance_g->start_abt_push;
 
     async_instance_g->start_abt_push = true;
 
-    if (get_n_running_task_in_queue_obj(async_obj) == 0 )
+    if (get_n_running_task_in_queue_obj(async_obj) == 0)
         push_task_to_abt_pool(&async_instance_g->qhead, *async_obj->pool_ptr);
 
     if (H5TSmutex_release(&mutex_count) < 0)
@@ -1789,10 +1894,11 @@ herr_t H5VL_async_object_wait(H5VL_async_t *async_obj)
     // Check for all tasks on this dset of a file
 
     if (ABT_mutex_lock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         return -1;
     }
-    DL_FOREACH2(async_obj->file_task_list_head, task_iter, file_list_next) {
+    DL_FOREACH2(async_obj->file_task_list_head, task_iter, file_list_next)
+    {
         /* if (ABT_mutex_lock(async_obj->obj_mutex) != ABT_SUCCESS) { */
         /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_mutex_lock failed\n", __func__); */
         /*     return -1; */
@@ -1805,11 +1911,10 @@ herr_t H5VL_async_object_wait(H5VL_async_t *async_obj)
         }
         /* if (ABT_mutex_unlock(async_obj->obj_mutex) != ABT_SUCCESS) */
         /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_mutex_lock failed\n", __func__); */
-
     }
 
     if (ABT_mutex_unlock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         return -1;
     }
     while (false == acquired) {
@@ -1825,19 +1930,20 @@ herr_t H5VL_async_object_wait(H5VL_async_t *async_obj)
     return 0;
 }
 
-herr_t H5VL_async_dataset_wait(H5VL_async_t *async_obj)
+herr_t
+H5VL_async_dataset_wait(H5VL_async_t *async_obj)
 {
     /* herr_t ret_value; */
     async_task_t *task_iter;
     /* ABT_task_state state; */
     /* ABT_thread_state thread_state; */
-    hbool_t acquired = false;
+    hbool_t      acquired    = false;
     unsigned int mutex_count = 1;
-    hbool_t tmp = async_instance_g->start_abt_push;
+    hbool_t      tmp         = async_instance_g->start_abt_push;
 
     async_instance_g->start_abt_push = true;
 
-    if (get_n_running_task_in_queue_obj(async_obj) == 0 )
+    if (get_n_running_task_in_queue_obj(async_obj) == 0)
         push_task_to_abt_pool(&async_instance_g->qhead, *async_obj->pool_ptr);
 
     if (H5TSmutex_release(&mutex_count) < 0)
@@ -1846,10 +1952,11 @@ herr_t H5VL_async_dataset_wait(H5VL_async_t *async_obj)
     // Check for all tasks on this dset of a file
 
     if (ABT_mutex_lock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         return -1;
     }
-    DL_FOREACH2(async_obj->file_task_list_head, task_iter, file_list_next) {
+    DL_FOREACH2(async_obj->file_task_list_head, task_iter, file_list_next)
+    {
         /* if (ABT_mutex_lock(async_obj->obj_mutex) != ABT_SUCCESS) { */
         /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_mutex_lock failed\n", __func__); */
         /*     return -1; */
@@ -1862,11 +1969,10 @@ herr_t H5VL_async_dataset_wait(H5VL_async_t *async_obj)
         }
         /* if (ABT_mutex_unlock(async_obj->obj_mutex) != ABT_SUCCESS) */
         /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_mutex_lock failed\n", __func__); */
-
     }
 
     if (ABT_mutex_unlock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         return -1;
     }
     while (false == acquired) {
@@ -1882,30 +1988,32 @@ herr_t H5VL_async_dataset_wait(H5VL_async_t *async_obj)
     return 0;
 }
 
-herr_t H5VL_async_file_wait(H5VL_async_t *async_obj)
+herr_t
+H5VL_async_file_wait(H5VL_async_t *async_obj)
 {
     /* herr_t ret_value; */
     async_task_t *task_iter;
     /* ABT_task_state state; */
     /* ABT_thread_state thread_state; */
-    hbool_t acquired = false;
+    hbool_t      acquired    = false;
     unsigned int mutex_count = 1;
-    hbool_t tmp = async_instance_g->start_abt_push;
+    hbool_t      tmp         = async_instance_g->start_abt_push;
 
     async_instance_g->start_abt_push = true;
 
-    if (get_n_running_task_in_queue_obj(async_obj) == 0 )
+    if (get_n_running_task_in_queue_obj(async_obj) == 0)
         push_task_to_abt_pool(&async_instance_g->qhead, *async_obj->pool_ptr);
 
     if (H5TSmutex_release(&mutex_count) < 0)
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with H5TSmutex_release\n", __func__);
 
     if (ABT_mutex_lock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         return -1;
     }
     // Check for all tasks on this dset of a file
-    DL_FOREACH2(async_obj->file_task_list_head, task_iter, file_list_next) {
+    DL_FOREACH2(async_obj->file_task_list_head, task_iter, file_list_next)
+    {
         /* if (ABT_mutex_lock(async_obj->obj_mutex) != ABT_SUCCESS) { */
         /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s ABT_mutex_lock failed\n", __func__); */
         /*     return -1; */
@@ -1928,7 +2036,7 @@ herr_t H5VL_async_file_wait(H5VL_async_t *async_obj)
     }
 
     if (ABT_mutex_unlock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         return -1;
     }
 
@@ -1979,12 +2087,12 @@ H5VL_async_start()
     return 0;
 }
 
-int 
+int
 H5VL_async_set_delay_time(uint64_t time_us)
 {
     async_instance_g->delay_time = time_us;
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s setting delay time to %lu us\n", __func__, time_us);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s setting delay time to %lu us\n", __func__, time_us);
 #endif
     return 0;
 }
@@ -2148,25 +2256,25 @@ check_app_acquire_mutex(async_task_t *task, unsigned int *mutex_count, hbool_t *
 
     if (async_instance_g->delay_time > 0) {
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC ABT DBG] %s delay for %lu us\n", __func__, async_instance_g->delay_time);
+        fprintf(stderr, "  [ASYNC ABT DBG] %s delay for %lu us\n", __func__, async_instance_g->delay_time);
 #endif
         usleep(async_instance_g->delay_time);
     }
 
     while (*acquired == false) {
         if (async_instance_g->ex_delay == false && H5TSmutex_get_attempt_count(&attempt_count) < 0) {
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_get_attempt_count failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_get_attempt_count failed\n", __func__);
             return -1;
         }
         if (H5TSmutex_acquire(*mutex_count, acquired) < 0) {
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_acquire failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_acquire failed\n", __func__);
             return -1;
         }
         if (false == *acquired) {
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT DBG] %s lock NOT acquired, wait\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s lock NOT acquired, wait\n", __func__);
 #endif
-            if(async_instance_g->sleep_time > 0)
+            if (async_instance_g->sleep_time > 0)
                 usleep(async_instance_g->sleep_time);
             continue;
         }
@@ -2174,16 +2282,17 @@ check_app_acquire_mutex(async_task_t *task, unsigned int *mutex_count, hbool_t *
         if (async_instance_g->start_abt_push)
             goto done;
 
-        if(async_instance_g->ex_delay == false && task->async_obj->file_async_obj->attempt_check_cnt % ASYNC_ATTEMPT_CHECK_INTERVAL == 0) {
-            if(async_instance_g->sleep_time > 0)
+        if (async_instance_g->ex_delay == false &&
+            task->async_obj->file_async_obj->attempt_check_cnt % ASYNC_ATTEMPT_CHECK_INTERVAL == 0) {
+            if (async_instance_g->sleep_time > 0)
                 usleep(async_instance_g->sleep_time);
             if (H5TSmutex_get_attempt_count(&new_attempt_count) < 0) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_get_attempt_count failed\n", __func__);
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_get_attempt_count failed\n", __func__);
                 return -1;
             }
             if (new_attempt_count > attempt_count) {
                 if (H5TSmutex_release(mutex_count) < 0) {
-                    fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+                    fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
                 }
                 *acquired = false;
             }
@@ -2200,13 +2309,13 @@ done:
     return 0;
 }
 
-static void 
+static void
 check_app_wait()
 {
 #ifdef ENABLE_WAIT_FLAG
     hbool_t has_wait = false;
     if (H5TSmutex_get_wait_flag(&has_wait) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
         return;
     }
     // If the application thread is waiting, double the current sleep time for next status check
@@ -2217,34 +2326,34 @@ check_app_wait()
     return;
 }
 
-static int 
+static int
 check_parent_task(H5VL_async_t *parent_obj)
 {
     int ret_val = 0;
-    if (parent_obj->create_task && parent_obj->create_task->err_stack != 0) 
+    if (parent_obj->create_task && parent_obj->create_task->err_stack != 0)
         return -1;
 
     return ret_val;
 }
-    
+
 static void
 async_attr_create_fn(void *foo)
 {
-    void *obj;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_attr_create_args_t *args = (async_attr_create_args_t*)(task->args);
+    void                     *obj;
+    hbool_t                   acquired              = false;
+    unsigned int              mutex_count           = 1;
+    int                       is_lock               = 0;
+    hbool_t                   is_lib_state_restored = false;
+    ABT_pool                 *pool_ptr;
+    async_task_t             *task = (async_task_t *)foo;
+    async_attr_create_args_t *args = (async_attr_create_args_t *)(task->args);
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -2263,8 +2372,8 @@ async_attr_create_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -2273,10 +2382,12 @@ async_attr_create_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -2284,14 +2395,14 @@ async_attr_create_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -2302,7 +2413,7 @@ async_attr_create_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -2312,68 +2423,75 @@ async_attr_create_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        obj = H5VLattr_create(args->obj, args->loc_params, task->under_vol_id, args->name, args->type_id, args->space_id, args->acpl_id, args->aapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
+    H5E_BEGIN_TRY
+    {
+        obj = H5VLattr_create(args->obj, args->loc_params, task->under_vol_id, args->name, args->type_id,
+                              args->space_id, args->acpl_id, args->aapl_id, args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
     if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
     free(args->name);
     args->name = NULL;
-    if(args->type_id > 0)    H5Tclose(args->type_id);
-    if(args->space_id > 0)   H5Sclose(args->space_id);
-    if(args->acpl_id > 0)    H5Pclose(args->acpl_id);
-    if(args->aapl_id > 0)    H5Pclose(args->aapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->type_id > 0)
+        H5Tclose(args->type_id);
+    if (args->space_id > 0)
+        H5Sclose(args->space_id);
+    if (args->acpl_id > 0)
+        H5Pclose(args->acpl_id);
+    if (args->aapl_id > 0)
+        H5Pclose(args->aapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -2381,26 +2499,28 @@ done:
     return;
 } // End async_attr_create_fn
 
-static H5VL_async_t*
-async_attr_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t type_id, hid_t space_id, hid_t acpl_id, hid_t aapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_attr_create(async_instance_t *aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params,
+                  const char *name, hid_t type_id, hid_t space_id, hid_t acpl_id, hid_t aapl_id,
+                  hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_attr_create_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t             *async_obj   = NULL;
+    async_task_t             *async_task  = NULL;
+    async_attr_create_args_t *args        = NULL;
+    bool                      lock_parent = false;
+    bool                      is_blocking = false;
+    hbool_t                   acquired    = false;
+    unsigned int              mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_attr_create_args_t*)calloc(1, sizeof(async_attr_create_args_t))) == NULL) {
+    if ((args = (async_attr_create_args_t *)calloc(1, sizeof(async_attr_create_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -2412,8 +2532,8 @@ async_attr_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_lo
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -2427,22 +2547,22 @@ async_attr_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_lo
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
     if (NULL != name)
         args->name = strdup(name);
-    if(type_id > 0)
+    if (type_id > 0)
         args->type_id = H5Tcopy(type_id);
-    if(space_id > 0)
+    if (space_id > 0)
         args->space_id = H5Scopy(space_id);
-    if(acpl_id > 0)
+    if (acpl_id > 0)
         args->acpl_id = H5Pcopy(acpl_id);
-    if(aapl_id > 0)
+    if (aapl_id > 0)
         args->aapl_id = H5Pcopy(aapl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -2453,15 +2573,15 @@ async_attr_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_lo
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
         /* fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__); */
         H5VL_async_free_obj(async_obj);
         free_async_task(async_task);
@@ -2469,14 +2589,14 @@ async_attr_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_lo
         goto done;
     }
 
-    async_task->func       = async_attr_create_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = async_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_attr_create_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = async_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -2489,13 +2609,13 @@ async_attr_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_lo
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -2506,7 +2626,7 @@ async_attr_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_lo
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -2535,21 +2655,21 @@ async_attr_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_lo
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -2562,7 +2682,7 @@ async_attr_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_lo
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -2583,21 +2703,21 @@ error:
 static void
 async_attr_open_fn(void *foo)
 {
-    void *obj;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_attr_open_args_t *args = (async_attr_open_args_t*)(task->args);
+    void                   *obj;
+    hbool_t                 acquired              = false;
+    unsigned int            mutex_count           = 1;
+    int                     is_lock               = 0;
+    hbool_t                 is_lib_state_restored = false;
+    ABT_pool               *pool_ptr;
+    async_task_t           *task = (async_task_t *)foo;
+    async_attr_open_args_t *args = (async_attr_open_args_t *)(task->args);
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -2616,8 +2736,8 @@ async_attr_open_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -2626,10 +2746,12 @@ async_attr_open_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -2637,14 +2759,14 @@ async_attr_open_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -2655,7 +2777,7 @@ async_attr_open_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -2665,65 +2787,69 @@ async_attr_open_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        obj = H5VLattr_open(args->obj, args->loc_params, task->under_vol_id, args->name, args->aapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
+    H5E_BEGIN_TRY
+    {
+        obj = H5VLattr_open(args->obj, args->loc_params, task->under_vol_id, args->name, args->aapl_id,
+                            args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
     if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
     free(args->name);
     args->name = NULL;
-    if(args->aapl_id > 0)    H5Pclose(args->aapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->aapl_id > 0)
+        H5Pclose(args->aapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -2731,26 +2857,27 @@ done:
     return;
 } // End async_attr_open_fn
 
-static H5VL_async_t*
-async_attr_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t aapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_attr_open(async_instance_t *aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params,
+                const char *name, hid_t aapl_id, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_attr_open_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t           *async_obj   = NULL;
+    async_task_t           *async_task  = NULL;
+    async_attr_open_args_t *args        = NULL;
+    bool                    lock_parent = false;
+    bool                    is_blocking = false;
+    hbool_t                 acquired    = false;
+    unsigned int            mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_attr_open_args_t*)calloc(1, sizeof(async_attr_open_args_t))) == NULL) {
+    if ((args = (async_attr_open_args_t *)calloc(1, sizeof(async_attr_open_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -2761,8 +2888,8 @@ async_attr_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -2776,16 +2903,16 @@ async_attr_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
     if (NULL != name)
         args->name = strdup(name);
-    if(aapl_id > 0)
+    if (aapl_id > 0)
         args->aapl_id = H5Pcopy(aapl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -2796,27 +2923,27 @@ async_attr_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_attr_open_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = async_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_attr_open_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = async_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -2829,13 +2956,13 @@ async_attr_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -2846,7 +2973,7 @@ async_attr_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -2875,21 +3002,21 @@ async_attr_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -2900,7 +3027,7 @@ async_attr_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -2921,21 +3048,21 @@ error:
 static void
 async_attr_read_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_attr_read_args_t *args = (async_attr_read_args_t*)(task->args);
-    herr_t status;
+    hbool_t                 acquired              = false;
+    unsigned int            mutex_count           = 1;
+    int                     is_lock               = 0;
+    hbool_t                 is_lib_state_restored = false;
+    ABT_pool               *pool_ptr;
+    async_task_t           *task = (async_task_t *)foo;
+    async_attr_read_args_t *args = (async_attr_read_args_t *)(task->args);
+    herr_t                  status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -2954,8 +3081,8 @@ async_attr_read_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -2964,10 +3091,12 @@ async_attr_read_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -2975,14 +3104,14 @@ async_attr_read_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -2993,7 +3122,7 @@ async_attr_read_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -3003,55 +3132,60 @@ async_attr_read_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLattr_read(args->attr, task->under_vol_id, args->mem_type_id, args->buf, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLattr_read(args->attr, task->under_vol_id, args->mem_type_id, args->buf, args->dxpl_id,
+                               args->req);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->mem_type_id > 0)    H5Tclose(args->mem_type_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->mem_type_id > 0)
+        H5Tclose(args->mem_type_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -3062,26 +3196,27 @@ done:
 } // End async_attr_read_fn
 
 static herr_t
-async_attr_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type_id, void *buf, hid_t dxpl_id, void **req)
+async_attr_read(async_instance_t *aid, H5VL_async_t *parent_obj, hid_t mem_type_id, void *buf, hid_t dxpl_id,
+                void **req)
 {
     // For implicit mode (env var), make all read to be blocking
     assert(async_instance_g);
-    async_task_t *async_task = NULL;
-    async_attr_read_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t           *async_task  = NULL;
+    async_attr_read_args_t *args        = NULL;
+    bool                    lock_parent = false;
+    bool                    is_blocking = false;
+    hbool_t                 acquired    = false;
+    unsigned int            mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_attr_read_args_t*)calloc(1, sizeof(async_attr_read_args_t))) == NULL) {
+    if ((args = (async_attr_read_args_t *)calloc(1, sizeof(async_attr_read_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -3091,13 +3226,13 @@ async_attr_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type_
         goto error;
     }
 
-    args->attr             = parent_obj->under_object;
-    if(mem_type_id > 0)
+    args->attr = parent_obj->under_object;
+    if (mem_type_id > 0)
         args->mem_type_id = H5Tcopy(mem_type_id);
-    args->buf              = buf;
-    if(dxpl_id > 0)
+    args->buf = buf;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
@@ -3111,25 +3246,25 @@ async_attr_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type_
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_attr_read_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_attr_read_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -3141,13 +3276,13 @@ async_attr_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type_
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -3158,7 +3293,7 @@ async_attr_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type_
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -3187,21 +3322,21 @@ async_attr_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type_
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -3212,7 +3347,7 @@ async_attr_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type_
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -3233,21 +3368,21 @@ error:
 static void
 async_attr_write_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_attr_write_args_t *args = (async_attr_write_args_t*)(task->args);
-    herr_t status;
+    hbool_t                  acquired              = false;
+    unsigned int             mutex_count           = 1;
+    int                      is_lock               = 0;
+    hbool_t                  is_lib_state_restored = false;
+    ABT_pool                *pool_ptr;
+    async_task_t            *task = (async_task_t *)foo;
+    async_attr_write_args_t *args = (async_attr_write_args_t *)(task->args);
+    herr_t                   status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -3266,8 +3401,8 @@ async_attr_write_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -3276,10 +3411,12 @@ async_attr_write_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -3287,14 +3424,14 @@ async_attr_write_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -3305,7 +3442,7 @@ async_attr_write_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -3315,60 +3452,64 @@ async_attr_write_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLattr_write(args->attr, task->under_vol_id, args->mem_type_id, args->buf, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLattr_write(args->attr, task->under_vol_id, args->mem_type_id, args->buf, args->dxpl_id,
+                                args->req);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->mem_type_id > 0)    H5Tclose(args->mem_type_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->mem_type_id > 0)
+        H5Tclose(args->mem_type_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
-    /* free(args->buf); */
+        /* free(args->buf); */
 #ifdef ENABLE_TIMING
     task->end_time = clock();
 #endif
@@ -3376,25 +3517,26 @@ done:
 } // End async_attr_write_fn
 
 static herr_t
-async_attr_write(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type_id, const void *buf, hid_t dxpl_id, void **req)
+async_attr_write(async_instance_t *aid, H5VL_async_t *parent_obj, hid_t mem_type_id, const void *buf,
+                 hid_t dxpl_id, void **req)
 {
-    async_task_t *async_task = NULL;
-    async_attr_write_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t            *async_task  = NULL;
+    async_attr_write_args_t *args        = NULL;
+    bool                     lock_parent = false;
+    bool                     is_blocking = false;
+    hbool_t                  acquired    = false;
+    unsigned int             mutex_count = 1;
     /* hsize_t attr_size; */
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_attr_write_args_t*)calloc(1, sizeof(async_attr_write_args_t))) == NULL) {
+    if ((args = (async_attr_write_args_t *)calloc(1, sizeof(async_attr_write_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -3404,12 +3546,12 @@ async_attr_write(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type
         goto error;
     }
 
-    args->attr             = parent_obj->under_object;
-    if(mem_type_id > 0)
+    args->attr = parent_obj->under_object;
+    if (mem_type_id > 0)
         args->mem_type_id = H5Tcopy(mem_type_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
@@ -3423,10 +3565,10 @@ async_attr_write(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
@@ -3442,20 +3584,20 @@ async_attr_write(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type
     /*     goto done; */
     /* } */
     /* memcpy(args->buf, buf, attr_size); */
-    args->buf = (void*)buf;
+    args->buf = (void *)buf;
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_attr_write_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_attr_write_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -3467,13 +3609,13 @@ async_attr_write(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -3484,7 +3626,7 @@ async_attr_write(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -3513,21 +3655,21 @@ async_attr_write(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -3538,7 +3680,7 @@ async_attr_write(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -3559,21 +3701,21 @@ error:
 static void
 async_attr_get_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_attr_get_args_t *args = (async_attr_get_args_t*)(task->args);
-    herr_t status;
+    hbool_t                acquired              = false;
+    unsigned int           mutex_count           = 1;
+    int                    is_lock               = 0;
+    hbool_t                is_lib_state_restored = false;
+    ABT_pool              *pool_ptr;
+    async_task_t          *task = (async_task_t *)foo;
+    async_attr_get_args_t *args = (async_attr_get_args_t *)(task->args);
+    herr_t                 status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -3592,8 +3734,8 @@ async_attr_get_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -3602,10 +3744,12 @@ async_attr_get_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -3613,14 +3757,14 @@ async_attr_get_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -3631,7 +3775,7 @@ async_attr_get_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -3641,27 +3785,30 @@ async_attr_get_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLattr_get(args->obj, task->under_vol_id, args->get_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLattr_get(args->obj, task->under_vol_id, args->get_type, args->dxpl_id, args->req,
+                              args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -3669,29 +3816,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -3702,24 +3850,25 @@ done:
 } // End async_attr_get_fn
 
 static herr_t
-async_attr_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_attr_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
+async_attr_get(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+               H5VL_attr_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_attr_get_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t          *async_task  = NULL;
+    async_attr_get_args_t *args        = NULL;
+    bool                   lock_parent = false;
+    bool                   is_blocking = false;
+    hbool_t                acquired    = false;
+    unsigned int           mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_attr_get_args_t*)calloc(1, sizeof(async_attr_get_args_t))) == NULL) {
+    if ((args = (async_attr_get_args_t *)calloc(1, sizeof(async_attr_get_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -3732,11 +3881,11 @@ async_attr_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->get_type         = get_type;
-    if(dxpl_id > 0)
+    args->obj      = parent_obj->under_object;
+    args->get_type = get_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -3748,25 +3897,25 @@ async_attr_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_attr_get_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_attr_get_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -3778,13 +3927,13 @@ async_attr_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -3795,7 +3944,7 @@ async_attr_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -3824,21 +3973,21 @@ async_attr_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -3849,7 +3998,7 @@ async_attr_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -3870,21 +4019,21 @@ error:
 static void
 async_attr_specific_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_attr_specific_args_t *args = (async_attr_specific_args_t*)(task->args);
-    herr_t status;
+    hbool_t                     acquired              = false;
+    unsigned int                mutex_count           = 1;
+    int                         is_lock               = 0;
+    hbool_t                     is_lib_state_restored = false;
+    ABT_pool                   *pool_ptr;
+    async_task_t               *task = (async_task_t *)foo;
+    async_attr_specific_args_t *args = (async_attr_specific_args_t *)(task->args);
+    herr_t                      status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -3903,8 +4052,8 @@ async_attr_specific_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -3913,10 +4062,12 @@ async_attr_specific_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -3924,14 +4075,14 @@ async_attr_specific_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -3944,7 +4095,7 @@ async_attr_specific_fn(void *foo)
                 break;
             }
             else {
-                fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+                fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
                 break;
             }
             usleep(1000);
@@ -3954,27 +4105,30 @@ async_attr_specific_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLattr_specific(args->obj, args->loc_params, task->under_vol_id, args->specific_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLattr_specific(args->obj, args->loc_params, task->under_vol_id, args->specific_type,
+                                   args->dxpl_id, args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -3982,30 +4136,31 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -4016,17 +4171,19 @@ done:
 } // End async_attr_specific_fn
 
 static herr_t
-async_attr_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, H5VL_attr_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
+async_attr_specific(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                    const H5VL_loc_params_t *loc_params, H5VL_attr_specific_t specific_type, hid_t dxpl_id,
+                    void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_attr_specific_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t               *async_task  = NULL;
+    async_attr_specific_args_t *args        = NULL;
+    bool                        lock_parent = false;
+    bool                        is_blocking = false;
+    hbool_t                     acquired    = false;
+    unsigned int                mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
@@ -4036,7 +4193,7 @@ async_attr_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     if (qtype == BLOCKING)
         is_blocking = true;
 
-    if ((args = (async_attr_specific_args_t*)calloc(1, sizeof(async_attr_specific_args_t))) == NULL) {
+    if ((args = (async_attr_specific_args_t *)calloc(1, sizeof(async_attr_specific_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -4054,13 +4211,13 @@ async_attr_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
 
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
-    args->specific_type    = specific_type;
-    if(dxpl_id > 0)
+    args->specific_type = specific_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -4072,25 +4229,25 @@ async_attr_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_attr_specific_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_attr_specific_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -4102,13 +4259,13 @@ async_attr_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -4119,7 +4276,7 @@ async_attr_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -4148,21 +4305,21 @@ async_attr_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -4173,7 +4330,7 @@ async_attr_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -4194,21 +4351,21 @@ error:
 static void
 async_attr_optional_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_attr_optional_args_t *args = (async_attr_optional_args_t*)(task->args);
-    herr_t status;
+    hbool_t                     acquired              = false;
+    unsigned int                mutex_count           = 1;
+    int                         is_lock               = 0;
+    hbool_t                     is_lib_state_restored = false;
+    ABT_pool                   *pool_ptr;
+    async_task_t               *task = (async_task_t *)foo;
+    async_attr_optional_args_t *args = (async_attr_optional_args_t *)(task->args);
+    herr_t                      status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -4227,8 +4384,8 @@ async_attr_optional_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -4237,10 +4394,12 @@ async_attr_optional_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -4248,14 +4407,14 @@ async_attr_optional_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -4266,7 +4425,7 @@ async_attr_optional_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -4276,27 +4435,30 @@ async_attr_optional_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLattr_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLattr_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req,
+                                   args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -4304,29 +4466,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -4337,24 +4500,25 @@ done:
 } // End async_attr_optional_fn
 
 static herr_t
-async_attr_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_attr_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
+async_attr_optional(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                    H5VL_attr_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_attr_optional_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t               *async_task  = NULL;
+    async_attr_optional_args_t *args        = NULL;
+    bool                        lock_parent = false;
+    bool                        is_blocking = false;
+    hbool_t                     acquired    = false;
+    unsigned int                mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_attr_optional_args_t*)calloc(1, sizeof(async_attr_optional_args_t))) == NULL) {
+    if ((args = (async_attr_optional_args_t *)calloc(1, sizeof(async_attr_optional_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -4367,11 +4531,11 @@ async_attr_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->opt_type         = opt_type;
-    if(dxpl_id > 0)
+    args->obj      = parent_obj->under_object;
+    args->opt_type = opt_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -4383,25 +4547,25 @@ async_attr_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_attr_optional_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_attr_optional_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -4413,13 +4577,13 @@ async_attr_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -4430,7 +4594,7 @@ async_attr_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -4459,21 +4623,21 @@ async_attr_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -4484,7 +4648,7 @@ async_attr_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -4505,21 +4669,21 @@ error:
 static void
 async_attr_close_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_attr_close_args_t *args = (async_attr_close_args_t*)(task->args);
-    herr_t status;
+    hbool_t                  acquired              = false;
+    unsigned int             mutex_count           = 1;
+    int                      is_lock               = 0;
+    hbool_t                  is_lib_state_restored = false;
+    ABT_pool                *pool_ptr;
+    async_task_t            *task = (async_task_t *)foo;
+    async_attr_close_args_t *args = (async_attr_close_args_t *)(task->args);
+    herr_t                   status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -4538,8 +4702,8 @@ async_attr_close_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -4548,10 +4712,12 @@ async_attr_close_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -4559,14 +4725,14 @@ async_attr_close_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -4577,7 +4743,7 @@ async_attr_close_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -4587,54 +4753,57 @@ async_attr_close_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
+    H5E_BEGIN_TRY
+    {
         status = H5VLattr_close(args->attr, task->under_vol_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -4645,17 +4814,18 @@ done:
 } // End async_attr_close_fn
 
 static herr_t
-async_attr_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, hid_t dxpl_id, void **req)
+async_attr_close(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj, hid_t dxpl_id,
+                 void **req)
 {
-    async_task_t *async_task = NULL;
-    async_attr_close_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t            *async_task  = NULL;
+    async_attr_close_args_t *args        = NULL;
+    bool                     lock_parent = false;
+    bool                     is_blocking = false;
+    hbool_t                  acquired    = false;
+    unsigned int             mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
@@ -4665,7 +4835,7 @@ async_attr_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
     if (qtype == BLOCKING)
         is_blocking = true;
 
-    if ((args = (async_attr_close_args_t*)calloc(1, sizeof(async_attr_close_args_t))) == NULL) {
+    if ((args = (async_attr_close_args_t *)calloc(1, sizeof(async_attr_close_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -4678,10 +4848,10 @@ async_attr_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->attr             = parent_obj->under_object;
-    if(dxpl_id > 0)
+    args->attr = parent_obj->under_object;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -4692,25 +4862,25 @@ async_attr_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_attr_close_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_attr_close_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -4722,13 +4892,13 @@ async_attr_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -4739,7 +4909,7 @@ async_attr_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -4765,7 +4935,6 @@ async_attr_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
     else {
         if (get_n_running_task_in_queue(async_task) == 0)
             push_task_to_abt_pool(&aid->qhead, aid->pool);
-
     }
 
     aid->start_abt_push = true;
@@ -4775,21 +4944,21 @@ async_attr_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -4800,7 +4969,7 @@ async_attr_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -4821,21 +4990,21 @@ error:
 static void
 async_dataset_create_fn(void *foo)
 {
-    void *obj;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_dataset_create_args_t *args = (async_dataset_create_args_t*)(task->args);
+    void                        *obj;
+    hbool_t                      acquired              = false;
+    unsigned int                 mutex_count           = 1;
+    int                          is_lock               = 0;
+    hbool_t                      is_lib_state_restored = false;
+    ABT_pool                    *pool_ptr;
+    async_task_t                *task = (async_task_t *)foo;
+    async_dataset_create_args_t *args = (async_dataset_create_args_t *)(task->args);
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -4854,8 +5023,8 @@ async_dataset_create_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -4864,10 +5033,12 @@ async_dataset_create_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -4875,14 +5046,14 @@ async_dataset_create_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -4893,7 +5064,7 @@ async_dataset_create_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -4903,69 +5074,78 @@ async_dataset_create_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        obj = H5VLdataset_create(args->obj, args->loc_params, task->under_vol_id, args->name, args->lcpl_id, args->type_id, args->space_id, args->dcpl_id, args->dapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
+    H5E_BEGIN_TRY
+    {
+        obj = H5VLdataset_create(args->obj, args->loc_params, task->under_vol_id, args->name, args->lcpl_id,
+                                 args->type_id, args->space_id, args->dcpl_id, args->dapl_id, args->dxpl_id,
+                                 args->req);
+    }
+    H5E_END_TRY
     if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
     free(args->name);
     args->name = NULL;
-    if(args->lcpl_id > 0)    H5Pclose(args->lcpl_id);
-    if(args->type_id > 0)    H5Tclose(args->type_id);
-    if(args->space_id > 0)    H5Sclose(args->space_id);
-    if(args->dcpl_id > 0)    H5Pclose(args->dcpl_id);
-    if(args->dapl_id > 0)    H5Pclose(args->dapl_id);
-    if(args->dxpl_id > 0)   H5Pclose(args->dxpl_id);
+    if (args->lcpl_id > 0)
+        H5Pclose(args->lcpl_id);
+    if (args->type_id > 0)
+        H5Tclose(args->type_id);
+    if (args->space_id > 0)
+        H5Sclose(args->space_id);
+    if (args->dcpl_id > 0)
+        H5Pclose(args->dcpl_id);
+    if (args->dapl_id > 0)
+        H5Pclose(args->dapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -4973,26 +5153,28 @@ done:
     return;
 } // End async_dataset_create_fn
 
-static H5VL_async_t*
-async_dataset_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t lcpl_id, hid_t type_id, hid_t space_id, hid_t dcpl_id, hid_t dapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_dataset_create(async_instance_t *aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params,
+                     const char *name, hid_t lcpl_id, hid_t type_id, hid_t space_id, hid_t dcpl_id,
+                     hid_t dapl_id, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_dataset_create_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t                *async_obj   = NULL;
+    async_task_t                *async_task  = NULL;
+    async_dataset_create_args_t *args        = NULL;
+    bool                         lock_parent = false;
+    bool                         is_blocking = false;
+    hbool_t                      acquired    = false;
+    unsigned int                 mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_dataset_create_args_t*)calloc(1, sizeof(async_dataset_create_args_t))) == NULL) {
+    if ((args = (async_dataset_create_args_t *)calloc(1, sizeof(async_dataset_create_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -5003,8 +5185,8 @@ async_dataset_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -5018,30 +5200,30 @@ async_dataset_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
+    args->obj = parent_obj->under_object;
     if (sizeof(*loc_params) > 0) {
-        args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+        args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
         dup_loc_param(args->loc_params, loc_params);
     }
     else
-        args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(H5VL_loc_params_t));
+        args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(H5VL_loc_params_t));
     if (NULL != name)
         args->name = strdup(name);
-    if(lcpl_id > 0)
+    if (lcpl_id > 0)
         args->lcpl_id = H5Pcopy(lcpl_id);
-    if(type_id > 0)
+    if (type_id > 0)
         args->type_id = H5Tcopy(type_id);
-    if(space_id > 0)
+    if (space_id > 0)
         args->space_id = H5Scopy(space_id);
-    if(dcpl_id > 0)
+    if (dcpl_id > 0)
         args->dcpl_id = H5Pcopy(dcpl_id);
-    if(dapl_id > 0)
+    if (dapl_id > 0)
         args->dapl_id = H5Pcopy(dapl_id);
     else
         goto error;
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -5052,15 +5234,15 @@ async_dataset_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
         /* fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__); */
         H5VL_async_free_obj(async_obj);
         free_async_task(async_task);
@@ -5068,14 +5250,14 @@ async_dataset_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL
         goto done;
     }
 
-    async_task->func       = async_dataset_create_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = async_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_dataset_create_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = async_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -5088,13 +5270,13 @@ async_dataset_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -5105,7 +5287,7 @@ async_dataset_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -5134,21 +5316,21 @@ async_dataset_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -5159,7 +5341,7 @@ async_dataset_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -5180,21 +5362,21 @@ error:
 static void
 async_dataset_open_fn(void *foo)
 {
-    void *obj;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_dataset_open_args_t *args = (async_dataset_open_args_t*)(task->args);
+    void                      *obj;
+    hbool_t                    acquired              = false;
+    unsigned int               mutex_count           = 1;
+    int                        is_lock               = 0;
+    hbool_t                    is_lib_state_restored = false;
+    ABT_pool                  *pool_ptr;
+    async_task_t              *task = (async_task_t *)foo;
+    async_dataset_open_args_t *args = (async_dataset_open_args_t *)(task->args);
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -5213,8 +5395,8 @@ async_dataset_open_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -5223,10 +5405,12 @@ async_dataset_open_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -5234,14 +5418,14 @@ async_dataset_open_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -5252,7 +5436,7 @@ async_dataset_open_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -5262,64 +5446,69 @@ async_dataset_open_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        obj = H5VLdataset_open(args->obj, args->loc_params, task->under_vol_id, args->name, args->dapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
+    H5E_BEGIN_TRY
+    {
+        obj = H5VLdataset_open(args->obj, args->loc_params, task->under_vol_id, args->name, args->dapl_id,
+                               args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
     if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
     free(args->name);
     args->name = NULL;
-    if(args->dapl_id > 0)    H5Pclose(args->dapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dapl_id > 0)
+        H5Pclose(args->dapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -5327,26 +5516,28 @@ done:
     return;
 } // End async_dataset_open_fn
 
-static H5VL_async_t*
-async_dataset_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t dapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_dataset_open(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                   const H5VL_loc_params_t *loc_params, const char *name, hid_t dapl_id, hid_t dxpl_id,
+                   void **req)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_dataset_open_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t              *async_obj   = NULL;
+    async_task_t              *async_task  = NULL;
+    async_dataset_open_args_t *args        = NULL;
+    bool                       lock_parent = false;
+    bool                       is_blocking = false;
+    hbool_t                    acquired    = false;
+    unsigned int               mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_dataset_open_args_t*)calloc(1, sizeof(async_dataset_open_args_t))) == NULL) {
+    if ((args = (async_dataset_open_args_t *)calloc(1, sizeof(async_dataset_open_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -5357,8 +5548,8 @@ async_dataset_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -5372,16 +5563,16 @@ async_dataset_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
     if (NULL != name)
         args->name = strdup(name);
-    if(dapl_id > 0)
+    if (dapl_id > 0)
         args->dapl_id = H5Pcopy(dapl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -5392,27 +5583,27 @@ async_dataset_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_dataset_open_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = async_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_dataset_open_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = async_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -5426,13 +5617,13 @@ async_dataset_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
 
     if (parent_obj->file_async_obj && parent_obj->file_async_obj->file_task_list_mutex) {
         if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
             goto done;
         }
         /* Insert it into the file task list */
         DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
         if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
             goto done;
         }
     }
@@ -5444,7 +5635,7 @@ async_dataset_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -5473,21 +5664,21 @@ async_dataset_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -5498,7 +5689,7 @@ async_dataset_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -5519,21 +5710,21 @@ error:
 static void
 async_dataset_read_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_dataset_read_args_t *args = (async_dataset_read_args_t*)(task->args);
-    herr_t status;
+    hbool_t                    acquired              = false;
+    unsigned int               mutex_count           = 1;
+    int                        is_lock               = 0;
+    hbool_t                    is_lib_state_restored = false;
+    ABT_pool                  *pool_ptr;
+    async_task_t              *task = (async_task_t *)foo;
+    async_dataset_read_args_t *args = (async_dataset_read_args_t *)(task->args);
+    herr_t                     status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -5552,8 +5743,8 @@ async_dataset_read_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -5562,10 +5753,12 @@ async_dataset_read_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -5573,14 +5766,14 @@ async_dataset_read_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -5591,7 +5784,7 @@ async_dataset_read_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -5601,60 +5794,66 @@ async_dataset_read_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLdataset_read(args->dset, task->under_vol_id, args->mem_type_id, args->mem_space_id, args->file_space_id, args->plist_id, args->buf, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLdataset_read(args->dset, task->under_vol_id, args->mem_type_id, args->mem_space_id,
+                                  args->file_space_id, args->plist_id, args->buf, args->req);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->mem_type_id > 0)    H5Tclose(args->mem_type_id);
-    if(args->mem_space_id > 0)    H5Sclose(args->mem_space_id);
-    if(args->file_space_id > 0)    H5Sclose(args->file_space_id);
-    if(args->plist_id > 0)    H5Pclose(args->plist_id);
+    if (args->mem_type_id > 0)
+        H5Tclose(args->mem_type_id);
+    if (args->mem_space_id > 0)
+        H5Sclose(args->mem_space_id);
+    if (args->file_space_id > 0)
+        H5Sclose(args->file_space_id);
+    if (args->plist_id > 0)
+        H5Pclose(args->plist_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -5663,26 +5862,27 @@ done:
 } // End async_dataset_read_fn
 
 static herr_t
-async_dataset_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_type_id, hid_t mem_space_id, hid_t file_space_id, hid_t plist_id, void *buf, void **req)
+async_dataset_read(async_instance_t *aid, H5VL_async_t *parent_obj, hid_t mem_type_id, hid_t mem_space_id,
+                   hid_t file_space_id, hid_t plist_id, void *buf, void **req)
 {
     // For implicit mode (env var), make all read to be blocking
     assert(async_instance_g);
-    async_task_t *async_task = NULL;
-    async_dataset_read_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t              *async_task  = NULL;
+    async_dataset_read_args_t *args        = NULL;
+    bool                       lock_parent = false;
+    bool                       is_blocking = false;
+    hbool_t                    acquired    = false;
+    unsigned int               mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_dataset_read_args_t*)calloc(1, sizeof(async_dataset_read_args_t))) == NULL) {
+    if ((args = (async_dataset_read_args_t *)calloc(1, sizeof(async_dataset_read_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -5695,17 +5895,17 @@ async_dataset_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_ty
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->dset             = parent_obj->under_object;
-    if(mem_type_id > 0)
+    args->dset = parent_obj->under_object;
+    if (mem_type_id > 0)
         args->mem_type_id = H5Tcopy(mem_type_id);
-    if(mem_space_id > 0)
+    if (mem_space_id > 0)
         args->mem_space_id = H5Scopy(mem_space_id);
-    if(file_space_id > 0)
+    if (file_space_id > 0)
         args->file_space_id = H5Scopy(file_space_id);
-    if(plist_id > 0)
+    if (plist_id > 0)
         args->plist_id = H5Pcopy(plist_id);
-    args->buf              = buf;
-    args->req              = req;
+    args->buf = buf;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -5716,25 +5916,25 @@ async_dataset_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_ty
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_dataset_read_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_dataset_read_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -5746,13 +5946,13 @@ async_dataset_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_ty
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -5763,7 +5963,7 @@ async_dataset_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_ty
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -5793,21 +5993,21 @@ async_dataset_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_ty
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -5818,7 +6018,7 @@ async_dataset_read(async_instance_t* aid, H5VL_async_t *parent_obj, hid_t mem_ty
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -5839,21 +6039,21 @@ error:
 static void
 async_dataset_write_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_dataset_write_args_t *args = (async_dataset_write_args_t*)(task->args);
-    herr_t status;
+    hbool_t                     acquired              = false;
+    unsigned int                mutex_count           = 1;
+    int                         is_lock               = 0;
+    hbool_t                     is_lib_state_restored = false;
+    ABT_pool                   *pool_ptr;
+    async_task_t               *task = (async_task_t *)foo;
+    async_dataset_write_args_t *args = (async_dataset_write_args_t *)(task->args);
+    herr_t                      status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -5872,8 +6072,8 @@ async_dataset_write_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -5882,10 +6082,12 @@ async_dataset_write_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -5893,14 +6095,14 @@ async_dataset_write_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -5911,7 +6113,7 @@ async_dataset_write_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -5921,25 +6123,27 @@ async_dataset_write_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
+    H5E_BEGIN_TRY
+    {
         status = H5VLdataset_write(args->dset, task->under_vol_id, args->mem_type_id, args->mem_space_id,
-                           args->file_space_id, args->plist_id, args->buf, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+                                   args->file_space_id, args->plist_id, args->buf, args->req);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
 #ifdef ENABLE_LOG
-        fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s failed\n", __func__);
 #endif
 #ifdef PRINT_ERROR_STACK
         H5Eprint2(task->err_stack, stderr);
@@ -5948,40 +6152,43 @@ async_dataset_write_fn(void *foo)
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->mem_type_id > 0)    H5Tclose(args->mem_type_id);
-    if(args->mem_space_id > 0)    H5Sclose(args->mem_space_id);
-    if(args->file_space_id > 0)    H5Sclose(args->file_space_id);
-    if(args->plist_id > 0)    H5Pclose(args->plist_id);
+    if (args->mem_type_id > 0)
+        H5Tclose(args->mem_type_id);
+    if (args->mem_space_id > 0)
+        H5Sclose(args->mem_space_id);
+    if (args->file_space_id > 0)
+        H5Sclose(args->file_space_id);
+    if (args->plist_id > 0)
+        H5Pclose(args->plist_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -5990,26 +6197,25 @@ done:
 } // End async_dataset_write_fn
 
 static herr_t
-async_dataset_write(async_instance_t* aid, H5VL_async_t *parent_obj,
-                    hid_t mem_type_id, hid_t mem_space_id, hid_t file_space_id,
-                    hid_t plist_id, const void *buf, void **req)
+async_dataset_write(async_instance_t *aid, H5VL_async_t *parent_obj, hid_t mem_type_id, hid_t mem_space_id,
+                    hid_t file_space_id, hid_t plist_id, const void *buf, void **req)
 {
-    async_task_t *async_task = NULL;
-    async_dataset_write_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t               *async_task  = NULL;
+    async_dataset_write_args_t *args        = NULL;
+    bool                        lock_parent = false;
+    bool                        is_blocking = false;
+    hbool_t                     acquired    = false;
+    unsigned int                mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_dataset_write_args_t*)calloc(1, sizeof(async_dataset_write_args_t))) == NULL) {
+    if ((args = (async_dataset_write_args_t *)calloc(1, sizeof(async_dataset_write_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -6022,17 +6228,17 @@ async_dataset_write(async_instance_t* aid, H5VL_async_t *parent_obj,
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->dset             = parent_obj->under_object;
-    if(mem_type_id > 0)
+    args->dset = parent_obj->under_object;
+    if (mem_type_id > 0)
         args->mem_type_id = H5Tcopy(mem_type_id);
-    if(mem_space_id > 0)
+    if (mem_space_id > 0)
         args->mem_space_id = H5Scopy(mem_space_id);
-    if(file_space_id > 0)
+    if (file_space_id > 0)
         args->file_space_id = H5Scopy(file_space_id);
-    if(plist_id > 0)
+    if (plist_id > 0)
         args->plist_id = H5Pcopy(plist_id);
-    args->buf              = (void*)buf;
-    args->req              = req;
+    args->buf = (void *)buf;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -6043,25 +6249,25 @@ async_dataset_write(async_instance_t* aid, H5VL_async_t *parent_obj,
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_dataset_write_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_dataset_write_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -6073,13 +6279,13 @@ async_dataset_write(async_instance_t* aid, H5VL_async_t *parent_obj,
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -6090,7 +6296,7 @@ async_dataset_write(async_instance_t* aid, H5VL_async_t *parent_obj,
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -6120,21 +6326,21 @@ async_dataset_write(async_instance_t* aid, H5VL_async_t *parent_obj,
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -6145,7 +6351,7 @@ async_dataset_write(async_instance_t* aid, H5VL_async_t *parent_obj,
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -6167,21 +6373,21 @@ error:
 static void
 async_dataset_get_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_dataset_get_args_t *args = (async_dataset_get_args_t*)(task->args);
-    herr_t status;
+    hbool_t                   acquired              = false;
+    unsigned int              mutex_count           = 1;
+    int                       is_lock               = 0;
+    hbool_t                   is_lib_state_restored = false;
+    ABT_pool                 *pool_ptr;
+    async_task_t             *task = (async_task_t *)foo;
+    async_dataset_get_args_t *args = (async_dataset_get_args_t *)(task->args);
+    herr_t                    status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -6200,8 +6406,8 @@ async_dataset_get_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -6210,10 +6416,12 @@ async_dataset_get_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -6221,14 +6429,14 @@ async_dataset_get_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -6239,7 +6447,7 @@ async_dataset_get_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -6249,27 +6457,30 @@ async_dataset_get_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLdataset_get(args->dset, task->under_vol_id, args->get_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLdataset_get(args->dset, task->under_vol_id, args->get_type, args->dxpl_id, args->req,
+                                 args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -6277,29 +6488,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -6310,17 +6522,18 @@ done:
 } // End async_dataset_get_fn
 
 static herr_t
-async_dataset_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_dataset_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
+async_dataset_get(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                  H5VL_dataset_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_dataset_get_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t             *async_task  = NULL;
+    async_dataset_get_args_t *args        = NULL;
+    bool                      lock_parent = false;
+    bool                      is_blocking = false;
+    hbool_t                   acquired    = false;
+    unsigned int              mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
@@ -6330,7 +6543,7 @@ async_dataset_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     if (qtype == BLOCKING)
         is_blocking = true;
 
-    if ((args = (async_dataset_get_args_t*)calloc(1, sizeof(async_dataset_get_args_t))) == NULL) {
+    if ((args = (async_dataset_get_args_t *)calloc(1, sizeof(async_dataset_get_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -6343,11 +6556,11 @@ async_dataset_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->dset             = parent_obj->under_object;
-    args->get_type         = get_type;
-    if(dxpl_id > 0)
+    args->dset     = parent_obj->under_object;
+    args->get_type = get_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -6359,25 +6572,25 @@ async_dataset_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_dataset_get_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_dataset_get_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -6389,13 +6602,13 @@ async_dataset_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -6406,7 +6619,7 @@ async_dataset_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -6435,21 +6648,21 @@ async_dataset_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -6460,7 +6673,7 @@ async_dataset_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -6481,21 +6694,21 @@ error:
 static void
 async_dataset_specific_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_dataset_specific_args_t *args = (async_dataset_specific_args_t*)(task->args);
-    herr_t status;
+    hbool_t                        acquired              = false;
+    unsigned int                   mutex_count           = 1;
+    int                            is_lock               = 0;
+    hbool_t                        is_lib_state_restored = false;
+    ABT_pool                      *pool_ptr;
+    async_task_t                  *task = (async_task_t *)foo;
+    async_dataset_specific_args_t *args = (async_dataset_specific_args_t *)(task->args);
+    herr_t                         status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -6514,8 +6727,8 @@ async_dataset_specific_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -6524,10 +6737,12 @@ async_dataset_specific_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -6535,14 +6750,14 @@ async_dataset_specific_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -6553,7 +6768,7 @@ async_dataset_specific_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -6563,27 +6778,30 @@ async_dataset_specific_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLdataset_specific(args->obj, task->under_vol_id, args->specific_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLdataset_specific(args->obj, task->under_vol_id, args->specific_type, args->dxpl_id,
+                                      args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -6591,30 +6809,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -6625,17 +6843,18 @@ done:
 } // End async_dataset_specific_fn
 
 static herr_t
-async_dataset_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_dataset_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
+async_dataset_specific(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                       H5VL_dataset_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_dataset_specific_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t                  *async_task  = NULL;
+    async_dataset_specific_args_t *args        = NULL;
+    bool                           lock_parent = false;
+    bool                           is_blocking = false;
+    hbool_t                        acquired    = false;
+    unsigned int                   mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
@@ -6645,7 +6864,7 @@ async_dataset_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
     if (qtype == BLOCKING)
         is_blocking = true;
 
-    if ((args = (async_dataset_specific_args_t*)calloc(1, sizeof(async_dataset_specific_args_t))) == NULL) {
+    if ((args = (async_dataset_specific_args_t *)calloc(1, sizeof(async_dataset_specific_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -6658,11 +6877,11 @@ async_dataset_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->specific_type    = specific_type;
-    if(dxpl_id > 0)
+    args->obj           = parent_obj->under_object;
+    args->specific_type = specific_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -6674,25 +6893,25 @@ async_dataset_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_dataset_specific_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_dataset_specific_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -6704,13 +6923,13 @@ async_dataset_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -6721,7 +6940,7 @@ async_dataset_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -6750,21 +6969,21 @@ async_dataset_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -6775,7 +6994,7 @@ async_dataset_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -6796,21 +7015,21 @@ error:
 static void
 async_dataset_optional_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_dataset_optional_args_t *args = (async_dataset_optional_args_t*)(task->args);
-    herr_t status;
+    hbool_t                        acquired              = false;
+    unsigned int                   mutex_count           = 1;
+    int                            is_lock               = 0;
+    hbool_t                        is_lib_state_restored = false;
+    ABT_pool                      *pool_ptr;
+    async_task_t                  *task = (async_task_t *)foo;
+    async_dataset_optional_args_t *args = (async_dataset_optional_args_t *)(task->args);
+    herr_t                         status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -6829,8 +7048,8 @@ async_dataset_optional_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -6839,10 +7058,12 @@ async_dataset_optional_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -6850,14 +7071,14 @@ async_dataset_optional_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -6868,7 +7089,7 @@ async_dataset_optional_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -6878,27 +7099,30 @@ async_dataset_optional_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLdataset_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLdataset_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req,
+                                      args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -6906,29 +7130,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -6939,24 +7164,25 @@ done:
 } // End async_dataset_optional_fn
 
 static herr_t
-async_dataset_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_dataset_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
+async_dataset_optional(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                       H5VL_dataset_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_dataset_optional_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t                  *async_task  = NULL;
+    async_dataset_optional_args_t *args        = NULL;
+    bool                           lock_parent = false;
+    bool                           is_blocking = false;
+    hbool_t                        acquired    = false;
+    unsigned int                   mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_dataset_optional_args_t*)calloc(1, sizeof(async_dataset_optional_args_t))) == NULL) {
+    if ((args = (async_dataset_optional_args_t *)calloc(1, sizeof(async_dataset_optional_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -6969,11 +7195,11 @@ async_dataset_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->opt_type         = opt_type;
-    if(dxpl_id > 0)
+    args->obj      = parent_obj->under_object;
+    args->opt_type = opt_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -6985,25 +7211,25 @@ async_dataset_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_dataset_optional_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_dataset_optional_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -7015,13 +7241,13 @@ async_dataset_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -7032,7 +7258,7 @@ async_dataset_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -7061,21 +7287,21 @@ async_dataset_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -7086,7 +7312,7 @@ async_dataset_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -7107,21 +7333,21 @@ error:
 static void
 async_dataset_close_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_dataset_close_args_t *args = (async_dataset_close_args_t*)(task->args);
-    herr_t status;
+    hbool_t                     acquired              = false;
+    unsigned int                mutex_count           = 1;
+    int                         is_lock               = 0;
+    hbool_t                     is_lib_state_restored = false;
+    ABT_pool                   *pool_ptr;
+    async_task_t               *task = (async_task_t *)foo;
+    async_dataset_close_args_t *args = (async_dataset_close_args_t *)(task->args);
+    herr_t                      status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -7140,8 +7366,8 @@ async_dataset_close_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -7150,10 +7376,12 @@ async_dataset_close_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -7161,14 +7389,14 @@ async_dataset_close_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -7179,7 +7407,7 @@ async_dataset_close_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -7189,56 +7417,59 @@ async_dataset_close_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
+    H5E_BEGIN_TRY
+    {
         status = H5VLdataset_close(args->dset, task->under_vol_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    
+
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
@@ -7248,17 +7479,18 @@ done:
 } // End async_dataset_close_fn
 
 static herr_t
-async_dataset_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, hid_t dxpl_id, void **req)
+async_dataset_close(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj, hid_t dxpl_id,
+                    void **req)
 {
-    async_task_t *async_task = NULL;
-    async_dataset_close_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t               *async_task  = NULL;
+    async_dataset_close_args_t *args        = NULL;
+    bool                        lock_parent = false;
+    bool                        is_blocking = false;
+    hbool_t                     acquired    = false;
+    unsigned int                mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
@@ -7268,7 +7500,7 @@ async_dataset_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     if (qtype == BLOCKING)
         is_blocking = true;
 
-    if ((args = (async_dataset_close_args_t*)calloc(1, sizeof(async_dataset_close_args_t))) == NULL) {
+    if ((args = (async_dataset_close_args_t *)calloc(1, sizeof(async_dataset_close_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -7281,10 +7513,10 @@ async_dataset_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->dset             = parent_obj->under_object;
-    if(dxpl_id > 0)
+    args->dset = parent_obj->under_object;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -7295,25 +7527,25 @@ async_dataset_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_dataset_close_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_dataset_close_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -7326,13 +7558,13 @@ async_dataset_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
 
     if (parent_obj->file_async_obj && parent_obj->file_async_obj->file_task_list_mutex) {
         if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
             goto done;
         }
         /* Insert it into the file task list */
         DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
         if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
             goto done;
         }
     }
@@ -7344,7 +7576,7 @@ async_dataset_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -7371,7 +7603,6 @@ async_dataset_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         if (aid->ex_dclose) {
             if (get_n_running_task_in_queue(async_task) == 0)
                 push_task_to_abt_pool(&aid->qhead, aid->pool);
-
         }
     }
 
@@ -7382,21 +7613,21 @@ async_dataset_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -7407,7 +7638,7 @@ async_dataset_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -7428,21 +7659,21 @@ error:
 static void
 async_datatype_commit_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_datatype_commit_args_t *args = (async_datatype_commit_args_t*)(task->args);
-    void *under_obj;
+    hbool_t                       acquired              = false;
+    unsigned int                  mutex_count           = 1;
+    int                           is_lock               = 0;
+    hbool_t                       is_lib_state_restored = false;
+    ABT_pool                     *pool_ptr;
+    async_task_t                 *task = (async_task_t *)foo;
+    async_datatype_commit_args_t *args = (async_datatype_commit_args_t *)(task->args);
+    void                         *under_obj;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -7461,8 +7692,8 @@ async_datatype_commit_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -7471,10 +7702,12 @@ async_datatype_commit_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -7482,14 +7715,14 @@ async_datatype_commit_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -7500,7 +7733,7 @@ async_datatype_commit_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -7510,62 +7743,71 @@ async_datatype_commit_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        under_obj = H5VLdatatype_commit(args->obj, args->loc_params, task->under_vol_id, args->name, args->type_id, args->lcpl_id, args->tcpl_id, args->tapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if (NULL ==  under_obj) {
+    H5E_BEGIN_TRY
+    {
+        under_obj =
+            H5VLdatatype_commit(args->obj, args->loc_params, task->under_vol_id, args->name, args->type_id,
+                                args->lcpl_id, args->tcpl_id, args->tapl_id, args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
+    if (NULL == under_obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
     task->async_obj->under_object = under_obj;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
     free(args->name);
     args->name = NULL;
-    if(args->type_id > 0)    H5Tclose(args->type_id);
-    if(args->lcpl_id > 0)    H5Pclose(args->lcpl_id);
-    if(args->tcpl_id > 0)    H5Pclose(args->tcpl_id);
-    if(args->tapl_id > 0)    H5Pclose(args->tapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->type_id > 0)
+        H5Tclose(args->type_id);
+    if (args->lcpl_id > 0)
+        H5Pclose(args->lcpl_id);
+    if (args->tcpl_id > 0)
+        H5Pclose(args->tcpl_id);
+    if (args->tapl_id > 0)
+        H5Pclose(args->tapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -7575,26 +7817,28 @@ done:
     return;
 } // End async_datatype_commit_fn
 
-static H5VL_async_t*
-async_datatype_commit(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t type_id, hid_t lcpl_id, hid_t tcpl_id, hid_t tapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_datatype_commit(async_instance_t *aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params,
+                      const char *name, hid_t type_id, hid_t lcpl_id, hid_t tcpl_id, hid_t tapl_id,
+                      hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_datatype_commit_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t                 *async_obj   = NULL;
+    async_task_t                 *async_task  = NULL;
+    async_datatype_commit_args_t *args        = NULL;
+    bool                          lock_parent = false;
+    bool                          is_blocking = false;
+    hbool_t                       acquired    = false;
+    unsigned int                  mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_datatype_commit_args_t*)calloc(1, sizeof(async_datatype_commit_args_t))) == NULL) {
+    if ((args = (async_datatype_commit_args_t *)calloc(1, sizeof(async_datatype_commit_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -7605,8 +7849,8 @@ async_datatype_commit(async_instance_t* aid, H5VL_async_t *parent_obj, const H5V
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -7620,24 +7864,24 @@ async_datatype_commit(async_instance_t* aid, H5VL_async_t *parent_obj, const H5V
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
     if (NULL != name)
         args->name = strdup(name);
-    if(type_id > 0)
+    if (type_id > 0)
         args->type_id = H5Tcopy(type_id);
-    if(lcpl_id > 0)
+    if (lcpl_id > 0)
         args->lcpl_id = H5Pcopy(lcpl_id);
-    if(tcpl_id > 0)
+    if (tcpl_id > 0)
         args->tcpl_id = H5Pcopy(tcpl_id);
-    if(tapl_id > 0)
+    if (tapl_id > 0)
         args->tapl_id = H5Pcopy(tapl_id);
     else
         goto error;
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -7648,27 +7892,27 @@ async_datatype_commit(async_instance_t* aid, H5VL_async_t *parent_obj, const H5V
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_datatype_commit_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = async_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_datatype_commit_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = async_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -7681,13 +7925,13 @@ async_datatype_commit(async_instance_t* aid, H5VL_async_t *parent_obj, const H5V
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -7698,7 +7942,7 @@ async_datatype_commit(async_instance_t* aid, H5VL_async_t *parent_obj, const H5V
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -7727,21 +7971,21 @@ async_datatype_commit(async_instance_t* aid, H5VL_async_t *parent_obj, const H5V
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -7752,7 +7996,7 @@ async_datatype_commit(async_instance_t* aid, H5VL_async_t *parent_obj, const H5V
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -7773,21 +8017,21 @@ error:
 static void
 async_datatype_open_fn(void *foo)
 {
-    void *obj;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_datatype_open_args_t *args = (async_datatype_open_args_t*)(task->args);
+    void                       *obj;
+    hbool_t                     acquired              = false;
+    unsigned int                mutex_count           = 1;
+    int                         is_lock               = 0;
+    hbool_t                     is_lib_state_restored = false;
+    ABT_pool                   *pool_ptr;
+    async_task_t               *task = (async_task_t *)foo;
+    async_datatype_open_args_t *args = (async_datatype_open_args_t *)(task->args);
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -7806,8 +8050,8 @@ async_datatype_open_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -7816,10 +8060,12 @@ async_datatype_open_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -7827,14 +8073,14 @@ async_datatype_open_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -7845,7 +8091,7 @@ async_datatype_open_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -7855,65 +8101,69 @@ async_datatype_open_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        obj = H5VLdatatype_open(args->obj, args->loc_params, task->under_vol_id, args->name, args->tapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( NULL == obj ) {
+    H5E_BEGIN_TRY
+    {
+        obj = H5VLdatatype_open(args->obj, args->loc_params, task->under_vol_id, args->name, args->tapl_id,
+                                args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
+    if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
     free(args->name);
     args->name = NULL;
-    if(args->tapl_id > 0)    H5Pclose(args->tapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->tapl_id > 0)
+        H5Pclose(args->tapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -7921,26 +8171,27 @@ done:
     return;
 } // End async_datatype_open_fn
 
-static H5VL_async_t*
-async_datatype_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t tapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_datatype_open(async_instance_t *aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params,
+                    const char *name, hid_t tapl_id, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_datatype_open_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t               *async_obj   = NULL;
+    async_task_t               *async_task  = NULL;
+    async_datatype_open_args_t *args        = NULL;
+    bool                        lock_parent = false;
+    bool                        is_blocking = false;
+    hbool_t                     acquired    = false;
+    unsigned int                mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_datatype_open_args_t*)calloc(1, sizeof(async_datatype_open_args_t))) == NULL) {
+    if ((args = (async_datatype_open_args_t *)calloc(1, sizeof(async_datatype_open_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -7951,8 +8202,8 @@ async_datatype_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -7966,16 +8217,16 @@ async_datatype_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
     if (NULL != name)
         args->name = strdup(name);
-    if(tapl_id > 0)
+    if (tapl_id > 0)
         args->tapl_id = H5Pcopy(tapl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -7986,27 +8237,27 @@ async_datatype_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_datatype_open_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = async_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_datatype_open_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = async_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -8019,13 +8270,13 @@ async_datatype_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -8036,7 +8287,7 @@ async_datatype_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -8065,21 +8316,21 @@ async_datatype_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -8090,7 +8341,7 @@ async_datatype_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -8111,21 +8362,21 @@ error:
 static void
 async_datatype_get_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_datatype_get_args_t *args = (async_datatype_get_args_t*)(task->args);
-    herr_t status;
+    hbool_t                    acquired              = false;
+    unsigned int               mutex_count           = 1;
+    int                        is_lock               = 0;
+    hbool_t                    is_lib_state_restored = false;
+    ABT_pool                  *pool_ptr;
+    async_task_t              *task = (async_task_t *)foo;
+    async_datatype_get_args_t *args = (async_datatype_get_args_t *)(task->args);
+    herr_t                     status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -8144,8 +8395,8 @@ async_datatype_get_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -8154,10 +8405,12 @@ async_datatype_get_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -8165,14 +8418,14 @@ async_datatype_get_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -8183,7 +8436,7 @@ async_datatype_get_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -8193,27 +8446,30 @@ async_datatype_get_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLdatatype_get(args->dt, task->under_vol_id, args->get_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLdatatype_get(args->dt, task->under_vol_id, args->get_type, args->dxpl_id, args->req,
+                                  args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -8221,29 +8477,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -8254,24 +8511,25 @@ done:
 } // End async_datatype_get_fn
 
 static herr_t
-async_datatype_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_datatype_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
+async_datatype_get(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                   H5VL_datatype_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_datatype_get_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t              *async_task  = NULL;
+    async_datatype_get_args_t *args        = NULL;
+    bool                       lock_parent = false;
+    bool                       is_blocking = false;
+    hbool_t                    acquired    = false;
+    unsigned int               mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_datatype_get_args_t*)calloc(1, sizeof(async_datatype_get_args_t))) == NULL) {
+    if ((args = (async_datatype_get_args_t *)calloc(1, sizeof(async_datatype_get_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -8284,11 +8542,11 @@ async_datatype_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->dt               = parent_obj->under_object;
-    args->get_type         = get_type;
-    if(dxpl_id > 0)
+    args->dt       = parent_obj->under_object;
+    args->get_type = get_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -8300,25 +8558,25 @@ async_datatype_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_datatype_get_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_datatype_get_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -8330,13 +8588,13 @@ async_datatype_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -8347,7 +8605,7 @@ async_datatype_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -8376,21 +8634,21 @@ async_datatype_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -8401,7 +8659,7 @@ async_datatype_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *p
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -8422,21 +8680,21 @@ error:
 static void
 async_datatype_specific_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_datatype_specific_args_t *args = (async_datatype_specific_args_t*)(task->args);
-    herr_t status;
+    hbool_t                         acquired              = false;
+    unsigned int                    mutex_count           = 1;
+    int                             is_lock               = 0;
+    hbool_t                         is_lib_state_restored = false;
+    ABT_pool                       *pool_ptr;
+    async_task_t                   *task = (async_task_t *)foo;
+    async_datatype_specific_args_t *args = (async_datatype_specific_args_t *)(task->args);
+    herr_t                          status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -8455,8 +8713,8 @@ async_datatype_specific_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -8465,10 +8723,12 @@ async_datatype_specific_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -8476,14 +8736,14 @@ async_datatype_specific_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -8494,7 +8754,7 @@ async_datatype_specific_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -8504,27 +8764,30 @@ async_datatype_specific_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLdatatype_specific(args->obj, task->under_vol_id, args->specific_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLdatatype_specific(args->obj, task->under_vol_id, args->specific_type, args->dxpl_id,
+                                       args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -8532,29 +8795,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -8565,24 +8829,26 @@ done:
 } // End async_datatype_specific_fn
 
 static herr_t
-async_datatype_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_datatype_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
+async_datatype_specific(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                        H5VL_datatype_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_datatype_specific_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t                   *async_task  = NULL;
+    async_datatype_specific_args_t *args        = NULL;
+    bool                            lock_parent = false;
+    bool                            is_blocking = false;
+    hbool_t                         acquired    = false;
+    unsigned int                    mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_datatype_specific_args_t*)calloc(1, sizeof(async_datatype_specific_args_t))) == NULL) {
+    if ((args = (async_datatype_specific_args_t *)calloc(1, sizeof(async_datatype_specific_args_t))) ==
+        NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -8595,11 +8861,11 @@ async_datatype_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->specific_type    = specific_type;
-    if(dxpl_id > 0)
+    args->obj           = parent_obj->under_object;
+    args->specific_type = specific_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -8611,25 +8877,25 @@ async_datatype_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_datatype_specific_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_datatype_specific_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -8641,13 +8907,13 @@ async_datatype_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -8658,7 +8924,7 @@ async_datatype_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -8687,21 +8953,21 @@ async_datatype_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -8712,7 +8978,7 @@ async_datatype_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -8733,21 +8999,21 @@ error:
 static void
 async_datatype_optional_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_datatype_optional_args_t *args = (async_datatype_optional_args_t*)(task->args);
-    herr_t status;
+    hbool_t                         acquired              = false;
+    unsigned int                    mutex_count           = 1;
+    int                             is_lock               = 0;
+    hbool_t                         is_lib_state_restored = false;
+    ABT_pool                       *pool_ptr;
+    async_task_t                   *task = (async_task_t *)foo;
+    async_datatype_optional_args_t *args = (async_datatype_optional_args_t *)(task->args);
+    herr_t                          status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -8766,8 +9032,8 @@ async_datatype_optional_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -8776,10 +9042,12 @@ async_datatype_optional_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -8787,14 +9055,14 @@ async_datatype_optional_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -8805,7 +9073,7 @@ async_datatype_optional_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -8815,59 +9083,61 @@ async_datatype_optional_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLdatatype_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLdatatype_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id,
+                                       args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
     /* va_end is needed as arguments is copied previously */
     va_end(args->arguments);
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -8878,24 +9148,26 @@ done:
 } // End async_datatype_optional_fn
 
 static herr_t
-async_datatype_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_datatype_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
+async_datatype_optional(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                        H5VL_datatype_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_datatype_optional_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t                   *async_task  = NULL;
+    async_datatype_optional_args_t *args        = NULL;
+    bool                            lock_parent = false;
+    bool                            is_blocking = false;
+    hbool_t                         acquired    = false;
+    unsigned int                    mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_datatype_optional_args_t*)calloc(1, sizeof(async_datatype_optional_args_t))) == NULL) {
+    if ((args = (async_datatype_optional_args_t *)calloc(1, sizeof(async_datatype_optional_args_t))) ==
+        NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -8908,11 +9180,11 @@ async_datatype_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->opt_type         = opt_type;
-    if(dxpl_id > 0)
+    args->obj      = parent_obj->under_object;
+    args->opt_type = opt_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -8924,25 +9196,25 @@ async_datatype_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_datatype_optional_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_datatype_optional_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -8954,13 +9226,13 @@ async_datatype_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -8971,7 +9243,7 @@ async_datatype_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -9000,21 +9272,21 @@ async_datatype_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -9025,7 +9297,7 @@ async_datatype_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -9046,21 +9318,21 @@ error:
 static void
 async_datatype_close_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_datatype_close_args_t *args = (async_datatype_close_args_t*)(task->args);
-    herr_t status;
+    hbool_t                      acquired              = false;
+    unsigned int                 mutex_count           = 1;
+    int                          is_lock               = 0;
+    hbool_t                      is_lib_state_restored = false;
+    ABT_pool                    *pool_ptr;
+    async_task_t                *task = (async_task_t *)foo;
+    async_datatype_close_args_t *args = (async_datatype_close_args_t *)(task->args);
+    herr_t                       status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -9079,8 +9351,8 @@ async_datatype_close_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -9089,10 +9361,12 @@ async_datatype_close_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -9100,14 +9374,14 @@ async_datatype_close_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -9118,7 +9392,7 @@ async_datatype_close_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -9128,54 +9402,57 @@ async_datatype_close_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
+    H5E_BEGIN_TRY
+    {
         status = H5VLdatatype_close(args->dt, task->under_vol_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -9186,24 +9463,25 @@ done:
 } // End async_datatype_close_fn
 
 static herr_t
-async_datatype_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, hid_t dxpl_id, void **req)
+async_datatype_close(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj, hid_t dxpl_id,
+                     void **req)
 {
-    async_task_t *async_task = NULL;
-    async_datatype_close_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t                *async_task  = NULL;
+    async_datatype_close_args_t *args        = NULL;
+    bool                         lock_parent = false;
+    bool                         is_blocking = false;
+    hbool_t                      acquired    = false;
+    unsigned int                 mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_datatype_close_args_t*)calloc(1, sizeof(async_datatype_close_args_t))) == NULL) {
+    if ((args = (async_datatype_close_args_t *)calloc(1, sizeof(async_datatype_close_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -9216,10 +9494,10 @@ async_datatype_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->dt               = parent_obj->under_object;
-    if(dxpl_id > 0)
+    args->dt = parent_obj->under_object;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -9230,25 +9508,25 @@ async_datatype_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_datatype_close_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_datatype_close_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -9260,13 +9538,13 @@ async_datatype_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -9277,7 +9555,7 @@ async_datatype_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -9303,7 +9581,6 @@ async_datatype_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
     else {
         if (get_n_running_task_in_queue(async_task) == 0)
             push_task_to_abt_pool(&aid->qhead, aid->pool);
-
     }
 
     aid->start_abt_push = true;
@@ -9313,21 +9590,21 @@ async_datatype_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -9338,7 +9615,7 @@ async_datatype_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -9359,15 +9636,15 @@ error:
 static void
 async_file_create_fn(void *foo)
 {
-    void *obj;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    H5VL_async_info_t *info = NULL;
-    async_task_t *task = (async_task_t*)foo;
-    async_file_create_args_t *args = (async_file_create_args_t*)(task->args);
+    void                     *obj;
+    hbool_t                   acquired              = false;
+    unsigned int              mutex_count           = 1;
+    int                       is_lock               = 0;
+    hbool_t                   is_lib_state_restored = false;
+    ABT_pool                 *pool_ptr;
+    H5VL_async_info_t        *info = NULL;
+    async_task_t             *task = (async_task_t *)foo;
+    async_file_create_args_t *args = (async_file_create_args_t *)(task->args);
     /* herr_t status; */
     hid_t under_vol_id;
     /* uint64_t supported;          /1* Whether 'post open' operation is supported by VOL connector *1/ */
@@ -9377,7 +9654,7 @@ async_file_create_fn(void *foo)
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -9388,14 +9665,14 @@ async_file_create_fn(void *foo)
     pool_ptr = task->async_obj->pool_ptr;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
     /* async_instance_g->start_abt_push = false; */
 
@@ -9407,7 +9684,7 @@ async_file_create_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -9417,11 +9694,11 @@ async_file_create_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
@@ -9431,18 +9708,22 @@ async_file_create_fn(void *foo)
     assert(under_vol_id);
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        obj = H5VLfile_create(args->name, args->flags, args->fcpl_id, args->fapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
+    H5E_BEGIN_TRY
+    {
+        obj =
+            H5VLfile_create(args->name, args->flags, args->fcpl_id, args->fapl_id, args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
     if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
     /* /1* Check for 'post open' callback *1/ */
     /* supported = 0; */
-    /* if(H5VLintrospect_opt_query(obj, under_vol_id, H5VL_SUBCLS_FILE, H5VL_NATIVE_FILE_POST_OPEN, &supported) < 0) { */
+    /* if(H5VLintrospect_opt_query(obj, under_vol_id, H5VL_SUBCLS_FILE, H5VL_NATIVE_FILE_POST_OPEN,
+     * &supported) < 0) { */
     /*     fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLintrospect_opt_query failed\n", __func__); */
     /*     goto done; */
     /* } */
@@ -9450,7 +9731,8 @@ async_file_create_fn(void *foo)
     /*     /1* Make the 'post open' callback *1/ */
     /*     /1* Try executing operation, without default error stack handling *1/ */
     /*     H5E_BEGIN_TRY { */
-    /*         status = H5VLfile_optional_vararg(obj, under_vol_id, H5VL_NATIVE_FILE_POST_OPEN, args->dxpl_id, NULL); */
+    /*         status = H5VLfile_optional_vararg(obj, under_vol_id, H5VL_NATIVE_FILE_POST_OPEN, args->dxpl_id,
+     * NULL); */
     /*     } H5E_END_TRY */
     /*     if ( status < 0 ) { */
     /*         if ((task->err_stack = H5Eget_current_stack()) < 0) */
@@ -9461,10 +9743,10 @@ async_file_create_fn(void *foo)
 
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
     // Increase file open ref count
@@ -9480,37 +9762,40 @@ async_file_create_fn(void *foo)
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(NULL != info)         H5VL_async_info_free(info);
+    if (NULL != info)
+        H5VL_async_info_free(info);
     free(args->name);
     args->name = NULL;
-    if(args->fcpl_id > 0)    H5Pclose(args->fcpl_id);
-    if(args->fapl_id > 0)    H5Pclose(args->fapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->fcpl_id > 0)
+        H5Pclose(args->fcpl_id);
+    if (args->fapl_id > 0)
+        H5Pclose(args->fapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -9518,27 +9803,28 @@ done:
     return;
 } // End async_file_create_fn
 
-static H5VL_async_t*
-async_file_create(async_instance_t* aid, const char *name, unsigned flags, hid_t fcpl_id, hid_t fapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_file_create(async_instance_t *aid, const char *name, unsigned flags, hid_t fcpl_id, hid_t fapl_id,
+                  hid_t dxpl_id, void **req)
 {
-    hid_t under_vol_id;
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_file_create_args_t *args = NULL;
-    bool lock_self = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    hid_t                     under_vol_id;
+    H5VL_async_t             *async_obj   = NULL;
+    async_task_t             *async_task  = NULL;
+    async_file_create_args_t *args        = NULL;
+    bool                      lock_self   = false;
+    bool                      is_blocking = false;
+    hbool_t                   acquired    = false;
+    unsigned int              mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
 
     H5Pget_vol_id(fapl_id, &under_vol_id);
 
-    if ((args = (async_file_create_args_t*)calloc(1, sizeof(async_file_create_args_t))) == NULL) {
+    if ((args = (async_file_create_args_t *)calloc(1, sizeof(async_file_create_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -9547,7 +9833,7 @@ async_file_create(async_instance_t* aid, const char *name, unsigned flags, hid_t
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
-    async_obj->file_async_obj      = async_obj;
+    async_obj->file_async_obj = async_obj;
     if (ABT_mutex_create(&(async_obj->file_task_list_mutex)) != ABT_SUCCESS) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_create\n", __func__);
         goto error;
@@ -9564,15 +9850,15 @@ async_file_create(async_instance_t* aid, const char *name, unsigned flags, hid_t
 #endif
     if (NULL != name)
         args->name = strdup(name);
-    args->flags            = flags;
-    if(fcpl_id > 0)
+    args->flags = flags;
+    if (fcpl_id > 0)
         args->fcpl_id = H5Pcopy(fcpl_id);
-    if(fapl_id > 0)
+    if (fapl_id > 0)
         args->fapl_id = H5Pcopy(fapl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
 
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -9580,19 +9866,19 @@ async_file_create(async_instance_t* aid, const char *name, unsigned flags, hid_t
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with request object calloc\n", __func__);
             goto error;
         }
-        new_req->my_task = async_task;
+        new_req->my_task        = async_task;
         new_req->file_async_obj = async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
     // Reset sleep time for each new file
     aid->sleep_time = ASYNC_APP_CHECK_SLEEP_TIME;
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
         /* fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__); */
         H5VL_async_free_obj(async_obj);
         free_async_task(async_task);
@@ -9600,11 +9886,11 @@ async_file_create(async_instance_t* aid, const char *name, unsigned flags, hid_t
         goto done;
     }
 
-    async_task->func       = async_file_create_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = under_vol_id;
-    async_task->async_obj  = async_obj;
+    async_task->func         = async_file_create_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = under_vol_id;
+    async_task->async_obj    = async_obj;
 
     /* Lock async_obj */
     while (1) {
@@ -9612,22 +9898,22 @@ async_file_create(async_instance_t* aid, const char *name, unsigned flags, hid_t
             break;
         }
         else
-            fprintf(stderr,"  [ASYNC VOL DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL DBG] %s error with try_lock\n", __func__);
         usleep(1000);
     }
     lock_self = true;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     if (ABT_mutex_lock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(async_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     async_obj->task_cnt++;
@@ -9650,21 +9936,21 @@ async_file_create(async_instance_t* aid, const char *name, unsigned flags, hid_t
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -9675,7 +9961,7 @@ async_file_create(async_instance_t* aid, const char *name, unsigned flags, hid_t
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -9696,15 +9982,15 @@ error:
 static void
 async_file_open_fn(void *foo)
 {
-    void *obj;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    H5VL_async_info_t *info = NULL;
-    async_task_t *task = (async_task_t*)foo;
-    async_file_open_args_t *args = (async_file_open_args_t*)(task->args);
+    void                   *obj;
+    hbool_t                 acquired              = false;
+    unsigned int            mutex_count           = 1;
+    int                     is_lock               = 0;
+    hbool_t                 is_lib_state_restored = false;
+    ABT_pool               *pool_ptr;
+    H5VL_async_info_t      *info = NULL;
+    async_task_t           *task = (async_task_t *)foo;
+    async_file_open_args_t *args = (async_file_open_args_t *)(task->args);
     /* herr_t status; */
     hid_t under_vol_id;
     /* uint64_t supported;          /1* Whether 'post open' operation is supported by VOL connector *1/ */
@@ -9714,7 +10000,7 @@ async_file_open_fn(void *foo)
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -9725,14 +10011,14 @@ async_file_open_fn(void *foo)
     pool_ptr = task->async_obj->pool_ptr;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
     /* async_instance_g->start_abt_push = false; */
 
@@ -9744,7 +10030,7 @@ async_file_open_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -9754,11 +10040,11 @@ async_file_open_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
@@ -9768,12 +10054,14 @@ async_file_open_fn(void *foo)
     assert(under_vol_id);
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
+    H5E_BEGIN_TRY
+    {
         obj = H5VLfile_open(args->name, args->flags, args->fapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
+    }
+    H5E_END_TRY
     if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
@@ -9781,7 +10069,8 @@ async_file_open_fn(void *foo)
     /* supported = 0; */
     /* /1* Try executing operation, without default error stack handling *1/ */
     /* H5E_BEGIN_TRY { */
-    /*     status = H5VLintrospect_opt_query(obj, under_vol_id, H5VL_SUBCLS_FILE, H5VL_NATIVE_FILE_POST_OPEN, &supported); */
+    /*     status = H5VLintrospect_opt_query(obj, under_vol_id, H5VL_SUBCLS_FILE, H5VL_NATIVE_FILE_POST_OPEN,
+     * &supported); */
     /* } H5E_END_TRY */
     /* if ( status < 0 ) { */
     /*     if ((task->err_stack = H5Eget_current_stack()) < 0) */
@@ -9792,7 +10081,8 @@ async_file_open_fn(void *foo)
     /*     /1* Make the 'post open' callback *1/ */
     /*     /1* Try executing operation, without default error stack handling *1/ */
     /*     H5E_BEGIN_TRY { */
-    /*         status = H5VLfile_optional_vararg(obj, under_vol_id, H5VL_NATIVE_FILE_POST_OPEN, args->dxpl_id, NULL); */
+    /*         status = H5VLfile_optional_vararg(obj, under_vol_id, H5VL_NATIVE_FILE_POST_OPEN, args->dxpl_id,
+     * NULL); */
     /*     } H5E_END_TRY */
     /*     if ( status < 0 ) { */
     /*         if ((task->err_stack = H5Eget_current_stack()) < 0) */
@@ -9803,10 +10093,10 @@ async_file_open_fn(void *foo)
 
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
     // Increase file open ref count
@@ -9822,35 +10112,38 @@ async_file_open_fn(void *foo)
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(NULL != info)         H5VL_async_info_free(info);
+    if (NULL != info)
+        H5VL_async_info_free(info);
     free(args->name);
     args->name = NULL;
-    if(args->fapl_id > 0)    H5Pclose(args->fapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->fapl_id > 0)
+        H5Pclose(args->fapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -9858,27 +10151,28 @@ done:
     return;
 } // End async_file_open_fn
 
-static H5VL_async_t*
-async_file_open(task_list_qtype qtype, async_instance_t* aid, const char *name, unsigned flags, hid_t fapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_file_open(task_list_qtype qtype, async_instance_t *aid, const char *name, unsigned flags, hid_t fapl_id,
+                hid_t dxpl_id, void **req)
 {
-    hid_t under_vol_id;
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_file_open_args_t *args = NULL;
-    bool lock_self = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    hid_t                   under_vol_id;
+    H5VL_async_t           *async_obj   = NULL;
+    async_task_t           *async_task  = NULL;
+    async_file_open_args_t *args        = NULL;
+    bool                    lock_self   = false;
+    bool                    is_blocking = false;
+    hbool_t                 acquired    = false;
+    unsigned int            mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
 
     H5Pget_vol_id(fapl_id, &under_vol_id);
 
-    if ((args = (async_file_open_args_t*)calloc(1, sizeof(async_file_open_args_t))) == NULL) {
+    if ((args = (async_file_open_args_t *)calloc(1, sizeof(async_file_open_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -9887,7 +10181,7 @@ async_file_open(task_list_qtype qtype, async_instance_t* aid, const char *name, 
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
-    async_obj->file_async_obj      = async_obj;
+    async_obj->file_async_obj = async_obj;
     if (ABT_mutex_create(&(async_obj->file_task_list_mutex)) != ABT_SUCCESS) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_create\n", __func__);
         goto error;
@@ -9904,12 +10198,12 @@ async_file_open(task_list_qtype qtype, async_instance_t* aid, const char *name, 
 #endif
     if (NULL != name)
         args->name = strdup(name);
-    args->flags            = flags;
-    if(fapl_id > 0)
+    args->flags = flags;
+    if (fapl_id > 0)
         args->fapl_id = H5Pcopy(fapl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -9917,28 +10211,28 @@ async_file_open(task_list_qtype qtype, async_instance_t* aid, const char *name, 
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with request object calloc\n", __func__);
             goto error;
         }
-        new_req->my_task = async_task;
+        new_req->my_task        = async_task;
         new_req->file_async_obj = async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
     // Reset sleep time for each new file
     aid->sleep_time = ASYNC_APP_CHECK_SLEEP_TIME;
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_file_open_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = under_vol_id;
-    async_task->async_obj  = async_obj;
+    async_task->func         = async_file_open_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = under_vol_id;
+    async_task->async_obj    = async_obj;
 
     /* Lock async_obj */
     while (1) {
@@ -9946,22 +10240,22 @@ async_file_open(task_list_qtype qtype, async_instance_t* aid, const char *name, 
             break;
         }
         else
-            fprintf(stderr,"  [ASYNC VOL DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL DBG] %s error with try_lock\n", __func__);
         usleep(1000);
     }
     lock_self = true;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     if (ABT_mutex_lock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(async_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(async_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     async_obj->task_cnt++;
@@ -9969,7 +10263,7 @@ async_file_open(task_list_qtype qtype, async_instance_t* aid, const char *name, 
 #ifndef ASYNC_VOL_NO_MPI
     H5Pget_coll_metadata_write(fapl_id, &async_obj->is_col_meta);
 #endif
-    if (qtype == ISOLATED) 
+    if (qtype == ISOLATED)
         add_task_to_queue(&aid->qhead, async_task, ISOLATED);
     else
         add_task_to_queue(&aid->qhead, async_task, REGULAR);
@@ -9987,21 +10281,21 @@ async_file_open(task_list_qtype qtype, async_instance_t* aid, const char *name, 
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -10012,7 +10306,7 @@ async_file_open(task_list_qtype qtype, async_instance_t* aid, const char *name, 
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -10034,21 +10328,21 @@ error:
 static void
 async_file_get_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_file_get_args_t *args = (async_file_get_args_t*)(task->args);
-    herr_t status;
+    hbool_t                acquired              = false;
+    unsigned int           mutex_count           = 1;
+    int                    is_lock               = 0;
+    hbool_t                is_lib_state_restored = false;
+    ABT_pool              *pool_ptr;
+    async_task_t          *task = (async_task_t *)foo;
+    async_file_get_args_t *args = (async_file_get_args_t *)(task->args);
+    herr_t                 status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -10067,8 +10361,8 @@ async_file_get_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -10077,10 +10371,12 @@ async_file_get_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -10088,14 +10384,14 @@ async_file_get_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -10106,7 +10402,7 @@ async_file_get_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -10116,27 +10412,30 @@ async_file_get_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLfile_get(args->file, task->under_vol_id, args->get_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLfile_get(args->file, task->under_vol_id, args->get_type, args->dxpl_id, args->req,
+                              args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -10144,30 +10443,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -10178,24 +10477,25 @@ done:
 } // End async_file_get_fn
 
 static herr_t
-async_file_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_file_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
+async_file_get(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+               H5VL_file_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_file_get_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t          *async_task  = NULL;
+    async_file_get_args_t *args        = NULL;
+    bool                   lock_parent = false;
+    bool                   is_blocking = false;
+    hbool_t                acquired    = false;
+    unsigned int           mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_file_get_args_t*)calloc(1, sizeof(async_file_get_args_t))) == NULL) {
+    if ((args = (async_file_get_args_t *)calloc(1, sizeof(async_file_get_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -10208,11 +10508,11 @@ async_file_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->file             = parent_obj->under_object;
-    args->get_type         = get_type;
-    if(dxpl_id > 0)
+    args->file     = parent_obj->under_object;
+    args->get_type = get_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -10224,25 +10524,25 @@ async_file_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_file_get_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_file_get_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -10254,13 +10554,13 @@ async_file_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -10271,7 +10571,7 @@ async_file_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -10300,21 +10600,21 @@ async_file_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -10325,7 +10625,7 @@ async_file_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -10346,21 +10646,21 @@ error:
 static void
 async_file_specific_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_file_specific_args_t *args = (async_file_specific_args_t*)(task->args);
-    herr_t status;
+    hbool_t                     acquired              = false;
+    unsigned int                mutex_count           = 1;
+    int                         is_lock               = 0;
+    hbool_t                     is_lib_state_restored = false;
+    ABT_pool                   *pool_ptr;
+    async_task_t               *task = (async_task_t *)foo;
+    async_file_specific_args_t *args = (async_file_specific_args_t *)(task->args);
+    herr_t                      status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -10379,8 +10679,8 @@ async_file_specific_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -10389,10 +10689,12 @@ async_file_specific_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -10400,14 +10702,14 @@ async_file_specific_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -10418,7 +10720,7 @@ async_file_specific_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -10428,27 +10730,30 @@ async_file_specific_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLfile_specific(args->file, task->under_vol_id, args->specific_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLfile_specific(args->file, task->under_vol_id, args->specific_type, args->dxpl_id,
+                                   args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -10456,30 +10761,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -10490,24 +10795,25 @@ done:
 } // End async_file_specific_fn
 
 static herr_t
-async_file_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_file_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
+async_file_specific(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                    H5VL_file_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_file_specific_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t               *async_task  = NULL;
+    async_file_specific_args_t *args        = NULL;
+    bool                        lock_parent = false;
+    bool                        is_blocking = false;
+    hbool_t                     acquired    = false;
+    unsigned int                mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_file_specific_args_t*)calloc(1, sizeof(async_file_specific_args_t))) == NULL) {
+    if ((args = (async_file_specific_args_t *)calloc(1, sizeof(async_file_specific_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -10520,11 +10826,11 @@ async_file_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->file             = parent_obj->under_object;
-    args->specific_type    = specific_type;
-    if(dxpl_id > 0)
+    args->file          = parent_obj->under_object;
+    args->specific_type = specific_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -10536,25 +10842,25 @@ async_file_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_file_specific_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_file_specific_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -10565,14 +10871,16 @@ async_file_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         usleep(1000);
     }
 
-    if (parent_obj->file_async_obj && ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+    if (parent_obj->file_async_obj &&
+        ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
-    if (parent_obj->file_async_obj && ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+    if (parent_obj->file_async_obj &&
+        ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -10583,7 +10891,7 @@ async_file_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -10612,21 +10920,21 @@ async_file_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -10637,7 +10945,7 @@ async_file_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -10658,21 +10966,21 @@ error:
 static void
 async_file_optional_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_file_optional_args_t *args = (async_file_optional_args_t*)(task->args);
-    herr_t status;
+    hbool_t                     acquired              = false;
+    unsigned int                mutex_count           = 1;
+    int                         is_lock               = 0;
+    hbool_t                     is_lib_state_restored = false;
+    ABT_pool                   *pool_ptr;
+    async_task_t               *task = (async_task_t *)foo;
+    async_file_optional_args_t *args = (async_file_optional_args_t *)(task->args);
+    herr_t                      status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -10691,8 +10999,8 @@ async_file_optional_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -10701,10 +11009,12 @@ async_file_optional_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -10712,14 +11022,14 @@ async_file_optional_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -10730,7 +11040,7 @@ async_file_optional_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -10740,27 +11050,30 @@ async_file_optional_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLfile_optional(args->file, task->under_vol_id, args->opt_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLfile_optional(args->file, task->under_vol_id, args->opt_type, args->dxpl_id, args->req,
+                                   args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -10768,29 +11081,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -10801,25 +11115,25 @@ done:
 } // End async_file_optional_fn
 
 static herr_t
-async_file_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_file_optional_t opt_type,
-                    hid_t dxpl_id, void **req, va_list arguments)
+async_file_optional(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                    H5VL_file_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_file_optional_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t               *async_task  = NULL;
+    async_file_optional_args_t *args        = NULL;
+    bool                        lock_parent = false;
+    bool                        is_blocking = false;
+    hbool_t                     acquired    = false;
+    unsigned int                mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_file_optional_args_t*)calloc(1, sizeof(async_file_optional_args_t))) == NULL) {
+    if ((args = (async_file_optional_args_t *)calloc(1, sizeof(async_file_optional_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -10832,11 +11146,11 @@ async_file_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->file             = parent_obj->under_object;
-    args->opt_type         = opt_type;
-    if(dxpl_id > 0)
+    args->file     = parent_obj->under_object;
+    args->opt_type = opt_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -10848,25 +11162,25 @@ async_file_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_file_optional_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_file_optional_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -10877,14 +11191,16 @@ async_file_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         usleep(1000);
     }
 
-    if (parent_obj->file_async_obj && ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+    if (parent_obj->file_async_obj &&
+        ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
-    if (parent_obj->file_async_obj && ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+    if (parent_obj->file_async_obj &&
+        ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -10895,7 +11211,7 @@ async_file_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -10921,21 +11237,21 @@ async_file_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -10946,7 +11262,7 @@ async_file_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -10967,21 +11283,21 @@ error:
 static void
 async_file_close_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_file_close_args_t *args = (async_file_close_args_t*)(task->args);
-    herr_t status;
+    hbool_t                  acquired              = false;
+    unsigned int             mutex_count           = 1;
+    int                      is_lock               = 0;
+    hbool_t                  is_lib_state_restored = false;
+    ABT_pool                *pool_ptr;
+    async_task_t            *task = (async_task_t *)foo;
+    async_file_close_args_t *args = (async_file_close_args_t *)(task->args);
+    herr_t                   status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -11000,8 +11316,8 @@ async_file_close_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -11010,10 +11326,12 @@ async_file_close_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -11021,14 +11339,14 @@ async_file_close_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -11040,7 +11358,7 @@ async_file_close_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -11049,29 +11367,29 @@ async_file_close_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
+    H5E_BEGIN_TRY
+    {
         status = H5VLfile_close(args->file, task->under_vol_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
     // Decrease file open ref count
@@ -11079,7 +11397,8 @@ async_file_close_fn(void *foo)
         fprintf(stderr, "  [ASYNC ABT ERROR] with ABT_mutex_lock\n");
         goto done;
     };
-    if (async_instance_g->nfopen > 0 && args->is_reopen == false)  async_instance_g->nfopen--;
+    if (async_instance_g->nfopen > 0 && args->is_reopen == false)
+        async_instance_g->nfopen--;
     if (ABT_mutex_unlock(async_instance_mutex_g) != ABT_SUCCESS) {
         fprintf(stderr, "  [ASYNC ABT ERROR] with ABT_mutex_ulock\n");
         goto done;
@@ -11087,26 +11406,26 @@ async_file_close_fn(void *foo)
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -11120,7 +11439,7 @@ done:
 
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -11129,17 +11448,18 @@ done:
 } // End async_file_close_fn
 
 static herr_t
-async_file_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, hid_t dxpl_id, void **req)
+async_file_close(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj, hid_t dxpl_id,
+                 void **req)
 {
-    async_task_t *async_task = NULL;
-    async_file_close_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t            *async_task  = NULL;
+    async_file_close_args_t *args        = NULL;
+    bool                     lock_parent = false;
+    bool                     is_blocking = false;
+    hbool_t                  acquired    = false;
+    unsigned int             mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
@@ -11148,7 +11468,7 @@ async_file_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
 
     // When there is already a close task created
     if (parent_obj->close_task) {
-        async_task = parent_obj->close_task;
+        async_task  = parent_obj->close_task;
         is_blocking = 1;
         goto wait;
     }
@@ -11156,7 +11476,7 @@ async_file_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
     if (qtype == BLOCKING)
         is_blocking = true;
 
-    if ((args = (async_file_close_args_t*)calloc(1, sizeof(async_file_close_args_t))) == NULL) {
+    if ((args = (async_file_close_args_t *)calloc(1, sizeof(async_file_close_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -11178,36 +11498,36 @@ async_file_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Closing a reopened file
     if (parent_obj->file_async_obj == NULL) {
-        is_blocking = true;
+        is_blocking     = true;
         args->is_reopen = true;
     }
 
-    args->file             = parent_obj->under_object;
-    if(dxpl_id > 0)
+    args->file = parent_obj->under_object;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_file_close_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_file_close_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -11221,18 +11541,20 @@ async_file_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
         usleep(1000);
     }
 
-    if (parent_obj->file_async_obj && ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+    if (parent_obj->file_async_obj &&
+        ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
-    if (parent_obj->file_async_obj && ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+    if (parent_obj->file_async_obj &&
+        ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
-    parent_obj->pool_ptr = &aid->pool;
+    parent_obj->pool_ptr   = &aid->pool;
     parent_obj->close_task = async_task;
 
     /* Check if its parent has valid object */
@@ -11243,8 +11565,8 @@ async_file_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
         else {
             // For closing a reopened file
             add_task_to_queue(&aid->qhead, async_task, REGULAR);
-        /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__); */
-        /*     goto error; */
+            /*     fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__); */
+            /*     goto error; */
         }
     }
     else {
@@ -11265,7 +11587,6 @@ async_file_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
     if (get_n_running_task_in_queue(async_task) == 0)
         push_task_to_abt_pool(&aid->qhead, aid->pool);
 
-
 wait:
     aid->start_abt_push = true;
     /* Wait if blocking is needed */
@@ -11274,21 +11595,21 @@ wait:
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -11299,7 +11620,7 @@ wait:
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -11320,21 +11641,21 @@ error:
 static void
 async_group_create_fn(void *foo)
 {
-    void *obj;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_group_create_args_t *args = (async_group_create_args_t*)(task->args);
+    void                      *obj;
+    hbool_t                    acquired              = false;
+    unsigned int               mutex_count           = 1;
+    int                        is_lock               = 0;
+    hbool_t                    is_lib_state_restored = false;
+    ABT_pool                  *pool_ptr;
+    async_task_t              *task = (async_task_t *)foo;
+    async_group_create_args_t *args = (async_group_create_args_t *)(task->args);
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -11353,8 +11674,8 @@ async_group_create_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -11363,10 +11684,12 @@ async_group_create_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -11374,14 +11697,14 @@ async_group_create_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -11392,7 +11715,7 @@ async_group_create_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -11402,68 +11725,75 @@ async_group_create_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        obj = H5VLgroup_create(args->obj, args->loc_params, task->under_vol_id, args->name, args->lcpl_id, args->gcpl_id, args->gapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
+    H5E_BEGIN_TRY
+    {
+        obj = H5VLgroup_create(args->obj, args->loc_params, task->under_vol_id, args->name, args->lcpl_id,
+                               args->gcpl_id, args->gapl_id, args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
     if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
     free(args->name);
     args->name = NULL;
-    if(args->lcpl_id > 0)    H5Pclose(args->lcpl_id);
-    if(args->gcpl_id > 0)    H5Pclose(args->gcpl_id);
-    if(args->gapl_id > 0)    H5Pclose(args->gapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->lcpl_id > 0)
+        H5Pclose(args->lcpl_id);
+    if (args->gcpl_id > 0)
+        H5Pclose(args->gcpl_id);
+    if (args->gapl_id > 0)
+        H5Pclose(args->gapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
     free(args);
     task->args = NULL;
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -11471,26 +11801,27 @@ done:
     return;
 } // End async_group_create_fn
 
-static H5VL_async_t*
-async_group_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t lcpl_id, hid_t gcpl_id, hid_t gapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_group_create(async_instance_t *aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params,
+                   const char *name, hid_t lcpl_id, hid_t gcpl_id, hid_t gapl_id, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_group_create_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t              *async_obj   = NULL;
+    async_task_t              *async_task  = NULL;
+    async_group_create_args_t *args        = NULL;
+    bool                       lock_parent = false;
+    bool                       is_blocking = false;
+    hbool_t                    acquired    = false;
+    unsigned int               mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_group_create_args_t*)calloc(1, sizeof(async_group_create_args_t))) == NULL) {
+    if ((args = (async_group_create_args_t *)calloc(1, sizeof(async_group_create_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -11501,8 +11832,8 @@ async_group_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_l
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -11516,22 +11847,22 @@ async_group_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_l
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
     if (NULL != name)
         args->name = strdup(name);
-    if(lcpl_id > 0)
+    if (lcpl_id > 0)
         args->lcpl_id = H5Pcopy(lcpl_id);
-    if(gcpl_id > 0)
+    if (gcpl_id > 0)
         args->gcpl_id = H5Pcopy(gcpl_id);
-    if(gapl_id > 0)
+    if (gapl_id > 0)
         args->gapl_id = H5Pcopy(gapl_id);
     else
         goto error;
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -11542,32 +11873,32 @@ async_group_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_l
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
         /* fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__); */
         H5VLfree_lib_state(async_task->h5_state);
         H5VL_async_free_obj(async_obj);
         free_async_task(async_task);
         async_task = NULL;
-        async_obj = NULL;
+        async_obj  = NULL;
         goto done;
     }
 
-    async_task->func       = async_group_create_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = async_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_group_create_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = async_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -11580,13 +11911,13 @@ async_group_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_l
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -11597,7 +11928,7 @@ async_group_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_l
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -11626,21 +11957,21 @@ async_group_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_l
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -11651,7 +11982,7 @@ async_group_create(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_l
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -11667,7 +11998,7 @@ error:
         async_task->args = NULL;
     }
     if (NULL != async_task->h5_state && H5VLfree_lib_state(async_task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     async_task->h5_state = NULL;
     return NULL;
 } // End async_group_create
@@ -11675,21 +12006,21 @@ error:
 static void
 async_group_open_fn(void *foo)
 {
-    void *obj;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_group_open_args_t *args = (async_group_open_args_t*)(task->args);
+    void                    *obj;
+    hbool_t                  acquired              = false;
+    unsigned int             mutex_count           = 1;
+    int                      is_lock               = 0;
+    hbool_t                  is_lib_state_restored = false;
+    ABT_pool                *pool_ptr;
+    async_task_t            *task = (async_task_t *)foo;
+    async_group_open_args_t *args = (async_group_open_args_t *)(task->args);
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -11708,8 +12039,8 @@ async_group_open_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -11718,10 +12049,12 @@ async_group_open_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -11729,14 +12062,14 @@ async_group_open_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -11747,7 +12080,7 @@ async_group_open_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -11757,64 +12090,69 @@ async_group_open_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        obj = H5VLgroup_open(args->obj, args->loc_params, task->under_vol_id, args->name, args->gapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
+    H5E_BEGIN_TRY
+    {
+        obj = H5VLgroup_open(args->obj, args->loc_params, task->under_vol_id, args->name, args->gapl_id,
+                             args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
     if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
     free(args->name);
     args->name = NULL;
-    if(args->gapl_id > 0)    H5Pclose(args->gapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->gapl_id > 0)
+        H5Pclose(args->gapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -11822,26 +12160,27 @@ done:
     return;
 } // End async_group_open_fn
 
-static H5VL_async_t*
-async_group_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t gapl_id, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_group_open(async_instance_t *aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params,
+                 const char *name, hid_t gapl_id, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_group_open_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t            *async_obj   = NULL;
+    async_task_t            *async_task  = NULL;
+    async_group_open_args_t *args        = NULL;
+    bool                     lock_parent = false;
+    bool                     is_blocking = false;
+    hbool_t                  acquired    = false;
+    unsigned int             mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_group_open_args_t*)calloc(1, sizeof(async_group_open_args_t))) == NULL) {
+    if ((args = (async_group_open_args_t *)calloc(1, sizeof(async_group_open_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -11852,8 +12191,8 @@ async_group_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -11867,16 +12206,16 @@ async_group_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
     if (NULL != name)
         args->name = strdup(name);
-    if(gapl_id > 0)
+    if (gapl_id > 0)
         args->gapl_id = H5Pcopy(gapl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -11887,27 +12226,27 @@ async_group_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_group_open_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = async_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_group_open_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = async_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -11920,13 +12259,13 @@ async_group_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -11937,7 +12276,7 @@ async_group_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -11966,21 +12305,21 @@ async_group_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -11991,7 +12330,7 @@ async_group_open(async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -12012,21 +12351,21 @@ error:
 static void
 async_group_get_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_group_get_args_t *args = (async_group_get_args_t*)(task->args);
-    herr_t status;
+    hbool_t                 acquired              = false;
+    unsigned int            mutex_count           = 1;
+    int                     is_lock               = 0;
+    hbool_t                 is_lib_state_restored = false;
+    ABT_pool               *pool_ptr;
+    async_task_t           *task = (async_task_t *)foo;
+    async_group_get_args_t *args = (async_group_get_args_t *)(task->args);
+    herr_t                  status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -12045,8 +12384,8 @@ async_group_get_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -12055,10 +12394,12 @@ async_group_get_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -12066,14 +12407,14 @@ async_group_get_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -12084,7 +12425,7 @@ async_group_get_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -12094,27 +12435,30 @@ async_group_get_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLgroup_get(args->obj, task->under_vol_id, args->get_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLgroup_get(args->obj, task->under_vol_id, args->get_type, args->dxpl_id, args->req,
+                               args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -12122,29 +12466,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -12155,24 +12500,25 @@ done:
 } // End async_group_get_fn
 
 static herr_t
-async_group_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_group_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
+async_group_get(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                H5VL_group_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_group_get_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t           *async_task  = NULL;
+    async_group_get_args_t *args        = NULL;
+    bool                    lock_parent = false;
+    bool                    is_blocking = false;
+    hbool_t                 acquired    = false;
+    unsigned int            mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_group_get_args_t*)calloc(1, sizeof(async_group_get_args_t))) == NULL) {
+    if ((args = (async_group_get_args_t *)calloc(1, sizeof(async_group_get_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -12185,11 +12531,11 @@ async_group_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pare
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->get_type         = get_type;
-    if(dxpl_id > 0)
+    args->obj      = parent_obj->under_object;
+    args->get_type = get_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (qtype == BLOCKING)
@@ -12204,25 +12550,25 @@ async_group_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pare
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_group_get_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_group_get_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -12234,13 +12580,13 @@ async_group_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pare
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -12251,7 +12597,7 @@ async_group_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pare
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -12280,21 +12626,21 @@ async_group_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pare
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -12305,7 +12651,7 @@ async_group_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pare
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -12326,21 +12672,21 @@ error:
 static void
 async_group_specific_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_group_specific_args_t *args = (async_group_specific_args_t*)(task->args);
-    herr_t status;
+    hbool_t                      acquired              = false;
+    unsigned int                 mutex_count           = 1;
+    int                          is_lock               = 0;
+    hbool_t                      is_lib_state_restored = false;
+    ABT_pool                    *pool_ptr;
+    async_task_t                *task = (async_task_t *)foo;
+    async_group_specific_args_t *args = (async_group_specific_args_t *)(task->args);
+    herr_t                       status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -12359,8 +12705,8 @@ async_group_specific_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -12369,10 +12715,12 @@ async_group_specific_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -12380,14 +12728,14 @@ async_group_specific_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -12398,7 +12746,7 @@ async_group_specific_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -12408,29 +12756,30 @@ async_group_specific_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLgroup_specific(args->obj, task->under_vol_id, args->specific_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLgroup_specific(args->obj, task->under_vol_id, args->specific_type, args->dxpl_id,
+                                    args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -12438,30 +12787,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -12472,24 +12821,25 @@ done:
 } // End async_group_specific_fn
 
 static herr_t
-async_group_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_group_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
+async_group_specific(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                     H5VL_group_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_group_specific_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t                *async_task  = NULL;
+    async_group_specific_args_t *args        = NULL;
+    bool                         lock_parent = false;
+    bool                         is_blocking = false;
+    hbool_t                      acquired    = false;
+    unsigned int                 mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_group_specific_args_t*)calloc(1, sizeof(async_group_specific_args_t))) == NULL) {
+    if ((args = (async_group_specific_args_t *)calloc(1, sizeof(async_group_specific_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -12502,11 +12852,11 @@ async_group_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->specific_type    = specific_type;
-    if(dxpl_id > 0)
+    args->obj           = parent_obj->under_object;
+    args->specific_type = specific_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -12518,25 +12868,25 @@ async_group_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_group_specific_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_group_specific_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -12548,13 +12898,13 @@ async_group_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -12565,7 +12915,7 @@ async_group_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -12594,21 +12944,21 @@ async_group_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -12619,7 +12969,7 @@ async_group_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -12640,21 +12990,21 @@ error:
 static void
 async_group_optional_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_group_optional_args_t *args = (async_group_optional_args_t*)(task->args);
-    herr_t status;
+    hbool_t                      acquired              = false;
+    unsigned int                 mutex_count           = 1;
+    int                          is_lock               = 0;
+    hbool_t                      is_lib_state_restored = false;
+    ABT_pool                    *pool_ptr;
+    async_task_t                *task = (async_task_t *)foo;
+    async_group_optional_args_t *args = (async_group_optional_args_t *)(task->args);
+    herr_t                       status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -12673,8 +13023,8 @@ async_group_optional_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -12683,10 +13033,12 @@ async_group_optional_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -12694,14 +13046,14 @@ async_group_optional_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -12712,7 +13064,7 @@ async_group_optional_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -12722,29 +13074,30 @@ async_group_optional_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLgroup_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLgroup_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req,
+                                    args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -12752,30 +13105,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -12786,24 +13139,25 @@ done:
 } // End async_group_optional_fn
 
 static herr_t
-async_group_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_group_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
+async_group_optional(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                     H5VL_group_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_group_optional_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t                *async_task  = NULL;
+    async_group_optional_args_t *args        = NULL;
+    bool                         lock_parent = false;
+    bool                         is_blocking = false;
+    hbool_t                      acquired    = false;
+    unsigned int                 mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_group_optional_args_t*)calloc(1, sizeof(async_group_optional_args_t))) == NULL) {
+    if ((args = (async_group_optional_args_t *)calloc(1, sizeof(async_group_optional_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -12816,11 +13170,11 @@ async_group_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->opt_type         = opt_type;
-    if(dxpl_id > 0)
+    args->obj      = parent_obj->under_object;
+    args->opt_type = opt_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -12832,25 +13186,25 @@ async_group_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_group_optional_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_group_optional_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -12862,13 +13216,13 @@ async_group_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -12879,7 +13233,7 @@ async_group_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -12908,21 +13262,21 @@ async_group_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -12933,7 +13287,7 @@ async_group_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t 
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -12954,21 +13308,21 @@ error:
 static void
 async_group_close_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_group_close_args_t *args = (async_group_close_args_t*)(task->args);
-    herr_t status;
+    hbool_t                   acquired              = false;
+    unsigned int              mutex_count           = 1;
+    int                       is_lock               = 0;
+    hbool_t                   is_lib_state_restored = false;
+    ABT_pool                 *pool_ptr;
+    async_task_t             *task = (async_task_t *)foo;
+    async_group_close_args_t *args = (async_group_close_args_t *)(task->args);
+    herr_t                    status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -12987,8 +13341,8 @@ async_group_close_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -12997,10 +13351,12 @@ async_group_close_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -13008,14 +13364,14 @@ async_group_close_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     // There may be cases, e.g. with link iteration, that enters group close without a valid async_obj mutex
@@ -13027,7 +13383,7 @@ async_group_close_fn(void *foo)
                 break;
             }
             else {
-                fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+                fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
                 break;
             }
             usleep(1000);
@@ -13038,59 +13394,59 @@ async_group_close_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
+    H5E_BEGIN_TRY
+    {
         status = H5VLgroup_close(args->grp, task->under_vol_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (task->async_obj->obj_mutex) {
         if (is_lock == 1) {
             if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
         }
     }
 
-
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -13101,24 +13457,25 @@ done:
 } // End async_group_close_fn
 
 static herr_t
-async_group_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, hid_t dxpl_id, void **req)
+async_group_close(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj, hid_t dxpl_id,
+                  void **req)
 {
-    async_task_t *async_task = NULL;
-    async_group_close_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t             *async_task  = NULL;
+    async_group_close_args_t *args        = NULL;
+    bool                      lock_parent = false;
+    bool                      is_blocking = false;
+    hbool_t                   acquired    = false;
+    unsigned int              mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_group_close_args_t*)calloc(1, sizeof(async_group_close_args_t))) == NULL) {
+    if ((args = (async_group_close_args_t *)calloc(1, sizeof(async_group_close_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -13131,10 +13488,10 @@ async_group_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->grp              = parent_obj->under_object;
-    if(dxpl_id > 0)
+    args->grp = parent_obj->under_object;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -13145,25 +13502,25 @@ async_group_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_group_close_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_group_close_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     // There may be cases, e.g. with link iteration, that enters group close without a valid async_obj mutex
     if (parent_obj->obj_mutex) {
@@ -13177,13 +13534,13 @@ async_group_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
         }
 
         if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
             goto done;
         }
         /* Insert it into the file task list */
         DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
         if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
             goto done;
         }
         parent_obj->task_cnt++;
@@ -13194,7 +13551,7 @@ async_group_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
                 add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
             }
             else {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
                 goto error;
             }
         }
@@ -13227,7 +13584,6 @@ async_group_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
         if (aid->ex_gclose) {
             if (get_n_running_task_in_queue(async_task) == 0)
                 push_task_to_abt_pool(&aid->qhead, aid->pool);
-
         }
     }
 
@@ -13238,21 +13594,21 @@ async_group_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -13263,7 +13619,7 @@ async_group_close(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -13279,7 +13635,7 @@ error:
         async_task->args = NULL;
     }
     if (NULL != async_task->h5_state && H5VLfree_lib_state(async_task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     async_task->h5_state = NULL;
     return -1;
 } // End async_group_close
@@ -13287,21 +13643,21 @@ error:
 static void
 async_link_create_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_link_create_args_t *args = (async_link_create_args_t*)(task->args);
-    herr_t status;
+    hbool_t                   acquired              = false;
+    unsigned int              mutex_count           = 1;
+    int                       is_lock               = 0;
+    hbool_t                   is_lib_state_restored = false;
+    ABT_pool                 *pool_ptr;
+    async_task_t             *task = (async_task_t *)foo;
+    async_link_create_args_t *args = (async_link_create_args_t *)(task->args);
+    herr_t                    status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -13320,8 +13676,8 @@ async_link_create_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -13330,10 +13686,12 @@ async_link_create_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -13341,14 +13699,14 @@ async_link_create_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -13359,7 +13717,7 @@ async_link_create_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -13369,29 +13727,30 @@ async_link_create_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLlink_create(args->create_type, args->obj, args->loc_params, task->under_vol_id, args->lcpl_id, args->lapl_id, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLlink_create(args->create_type, args->obj, args->loc_params, task->under_vol_id,
+                                 args->lcpl_id, args->lapl_id, args->dxpl_id, args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -13399,35 +13758,37 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
-    if(args->lcpl_id > 0)    H5Pclose(args->lcpl_id);
-    if(args->lapl_id > 0)    H5Pclose(args->lapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
+    if (args->lcpl_id > 0)
+        H5Pclose(args->lcpl_id);
+    if (args->lapl_id > 0)
+        H5Pclose(args->lapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -13436,25 +13797,27 @@ done:
 } // End async_link_create_fn
 
 herr_t
-async_link_create(task_list_qtype qtype, async_instance_t* aid, H5VL_link_create_type_t create_type, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, hid_t lcpl_id, hid_t lapl_id, hid_t dxpl_id, void **req, va_list arguments)
+async_link_create(task_list_qtype qtype, async_instance_t *aid, H5VL_link_create_type_t create_type,
+                  H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, hid_t lcpl_id, hid_t lapl_id,
+                  hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_link_create_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t             *async_obj   = NULL;
+    async_task_t             *async_task  = NULL;
+    async_link_create_args_t *args        = NULL;
+    bool                      lock_parent = false;
+    bool                      is_blocking = false;
+    hbool_t                   acquired    = false;
+    unsigned int              mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_link_create_args_t*)calloc(1, sizeof(async_link_create_args_t))) == NULL) {
+    if ((args = (async_link_create_args_t *)calloc(1, sizeof(async_link_create_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -13465,8 +13828,8 @@ async_link_create(task_list_qtype qtype, async_instance_t* aid, H5VL_link_create
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -13480,21 +13843,21 @@ async_link_create(task_list_qtype qtype, async_instance_t* aid, H5VL_link_create
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->create_type      = create_type;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->create_type = create_type;
+    args->obj         = parent_obj->under_object;
+    args->loc_params  = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
-    if(lcpl_id > 0)
+    if (lcpl_id > 0)
         args->lcpl_id = H5Pcopy(lcpl_id);
     else
         goto error;
-    if(lapl_id > 0)
+    if (lapl_id > 0)
         args->lapl_id = H5Pcopy(lapl_id);
     else
         goto error;
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -13506,27 +13869,27 @@ async_link_create(task_list_qtype qtype, async_instance_t* aid, H5VL_link_create
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_link_create_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_link_create_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -13539,13 +13902,13 @@ async_link_create(task_list_qtype qtype, async_instance_t* aid, H5VL_link_create
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -13556,7 +13919,7 @@ async_link_create(task_list_qtype qtype, async_instance_t* aid, H5VL_link_create
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -13585,21 +13948,21 @@ async_link_create(task_list_qtype qtype, async_instance_t* aid, H5VL_link_create
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -13610,7 +13973,7 @@ async_link_create(task_list_qtype qtype, async_instance_t* aid, H5VL_link_create
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -13631,21 +13994,21 @@ error:
 static void
 async_link_copy_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_link_copy_args_t *args = (async_link_copy_args_t*)(task->args);
-    herr_t status;
+    hbool_t                 acquired              = false;
+    unsigned int            mutex_count           = 1;
+    int                     is_lock               = 0;
+    hbool_t                 is_lib_state_restored = false;
+    ABT_pool               *pool_ptr;
+    async_task_t           *task = (async_task_t *)foo;
+    async_link_copy_args_t *args = (async_link_copy_args_t *)(task->args);
+    herr_t                  status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -13667,17 +14030,20 @@ async_link_copy_fn(void *foo)
     /*             H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, */
     /*                 H5E_VOL, H5E_CANTCREATE, "Parent task failed"); */
 
-/* #ifdef PRINT_ERROR_STACK */
+    /* #ifdef PRINT_ERROR_STACK */
     /*             H5Eprint2(task->err_stack, stderr); */
-/* #endif */
+    /* #endif */
 
     /*             goto done; */
     /*         } */
-/* #ifdef ENABLE_DBG_MSG */
-    /*         fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__); */
-/* #endif */
-    /*         if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) { */
-    /*             fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func); */
+    /* #ifdef ENABLE_DBG_MSG */
+    /*         fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+     */
+    /* #endif */
+    /*         if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+     * &task->abt_thread) != ABT_SUCCESS) { */
+    /*             fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+     * task->func); */
     /*         } */
 
     /*         goto done; */
@@ -13685,14 +14051,14 @@ async_link_copy_fn(void *foo)
     /* } */
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -13703,7 +14069,7 @@ async_link_copy_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -13713,61 +14079,64 @@ async_link_copy_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLlink_copy(args->src_obj, args->loc_params1, args->dst_obj, args->loc_params2, task->under_vol_id, args->lcpl_id, args->lapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLlink_copy(args->src_obj, args->loc_params1, args->dst_obj, args->loc_params2,
+                               task->under_vol_id, args->lcpl_id, args->lapl_id, args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params1);
-    free_loc_param((H5VL_loc_params_t*)args->loc_params2);
-    if(args->lcpl_id > 0)    H5Pclose(args->lcpl_id);
-    if(args->lapl_id > 0)    H5Pclose(args->lapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params1);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params2);
+    if (args->lcpl_id > 0)
+        H5Pclose(args->lcpl_id);
+    if (args->lapl_id > 0)
+        H5Pclose(args->lapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -13778,25 +14147,27 @@ done:
 } // End async_link_copy_fn
 
 static herr_t
-async_link_copy(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc_params_t *loc_params1, H5VL_async_t *parent_obj2, const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id, hid_t dxpl_id, void **req)
+async_link_copy(async_instance_t *aid, H5VL_async_t *parent_obj1, const H5VL_loc_params_t *loc_params1,
+                H5VL_async_t *parent_obj2, const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id,
+                hid_t dxpl_id, void **req)
 {
-    async_task_t *async_task = NULL;
-    async_link_copy_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    H5VL_async_t *parent_obj = parent_obj1 ? parent_obj1 : parent_obj2;
+    async_task_t           *async_task  = NULL;
+    async_link_copy_args_t *args        = NULL;
+    bool                    lock_parent = false;
+    bool                    is_blocking = false;
+    hbool_t                 acquired    = false;
+    unsigned int            mutex_count = 1;
+    H5VL_async_t           *parent_obj  = parent_obj1 ? parent_obj1 : parent_obj2;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_link_copy_args_t*)calloc(1, sizeof(async_link_copy_args_t))) == NULL) {
+    if ((args = (async_link_copy_args_t *)calloc(1, sizeof(async_link_copy_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -13819,20 +14190,20 @@ async_link_copy(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
         goto error;
 
     if (parent_obj1)
-        args->src_obj          = parent_obj1->under_object;
-    args->loc_params1 = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params1));
+        args->src_obj = parent_obj1->under_object;
+    args->loc_params1 = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params1));
     dup_loc_param(args->loc_params1, loc_params1);
     if (parent_obj2)
-        args->dst_obj          = parent_obj2->under_object;
-    args->loc_params2 = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params2));
+        args->dst_obj = parent_obj2->under_object;
+    args->loc_params2 = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params2));
     dup_loc_param(args->loc_params2, loc_params2);
-    if(lcpl_id > 0)
+    if (lcpl_id > 0)
         args->lcpl_id = H5Pcopy(lcpl_id);
-    if(lapl_id > 0)
+    if (lapl_id > 0)
         args->lapl_id = H5Pcopy(lapl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -13843,25 +14214,25 @@ async_link_copy(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_link_copy_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_link_copy_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -13873,13 +14244,13 @@ async_link_copy(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -13890,7 +14261,7 @@ async_link_copy(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -13919,21 +14290,21 @@ async_link_copy(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -13944,7 +14315,7 @@ async_link_copy(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -13965,21 +14336,21 @@ error:
 static void
 async_link_move_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_link_move_args_t *args = (async_link_move_args_t*)(task->args);
-    herr_t status;
+    hbool_t                 acquired              = false;
+    unsigned int            mutex_count           = 1;
+    int                     is_lock               = 0;
+    hbool_t                 is_lib_state_restored = false;
+    ABT_pool               *pool_ptr;
+    async_task_t           *task = (async_task_t *)foo;
+    async_link_move_args_t *args = (async_link_move_args_t *)(task->args);
+    herr_t                  status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -14001,17 +14372,20 @@ async_link_move_fn(void *foo)
     /*             H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, */
     /*                 H5E_VOL, H5E_CANTCREATE, "Parent task failed"); */
 
-/* #ifdef PRINT_ERROR_STACK */
+    /* #ifdef PRINT_ERROR_STACK */
     /*             H5Eprint2(task->err_stack, stderr); */
-/* #endif */
+    /* #endif */
 
     /*             goto done; */
     /*         } */
-/* #ifdef ENABLE_DBG_MSG */
-    /*         fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__); */
-/* #endif */
-    /*         if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) { */
-    /*             fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func); */
+    /* #ifdef ENABLE_DBG_MSG */
+    /*         fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+     */
+    /* #endif */
+    /*         if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+     * &task->abt_thread) != ABT_SUCCESS) { */
+    /*             fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+     * task->func); */
     /*         } */
 
     /*         goto done; */
@@ -14019,14 +14393,14 @@ async_link_move_fn(void *foo)
     /* } */
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -14037,7 +14411,7 @@ async_link_move_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -14047,61 +14421,64 @@ async_link_move_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLlink_move(args->src_obj, args->loc_params1, args->dst_obj, args->loc_params2, task->under_vol_id, args->lcpl_id, args->lapl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLlink_move(args->src_obj, args->loc_params1, args->dst_obj, args->loc_params2,
+                               task->under_vol_id, args->lcpl_id, args->lapl_id, args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params1);
-    free_loc_param((H5VL_loc_params_t*)args->loc_params2);
-    if(args->lcpl_id > 0)    H5Pclose(args->lcpl_id);
-    if(args->lapl_id > 0)    H5Pclose(args->lapl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params1);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params2);
+    if (args->lcpl_id > 0)
+        H5Pclose(args->lcpl_id);
+    if (args->lapl_id > 0)
+        H5Pclose(args->lapl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -14112,25 +14489,27 @@ done:
 } // End async_link_move_fn
 
 static herr_t
-async_link_move(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc_params_t *loc_params1, H5VL_async_t *parent_obj2, const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id, hid_t dxpl_id, void **req)
+async_link_move(async_instance_t *aid, H5VL_async_t *parent_obj1, const H5VL_loc_params_t *loc_params1,
+                H5VL_async_t *parent_obj2, const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id,
+                hid_t dxpl_id, void **req)
 {
-    async_task_t *async_task = NULL;
-    async_link_move_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    H5VL_async_t *parent_obj = parent_obj1 ? parent_obj1 : parent_obj2;
+    async_task_t           *async_task  = NULL;
+    async_link_move_args_t *args        = NULL;
+    bool                    lock_parent = false;
+    bool                    is_blocking = false;
+    hbool_t                 acquired    = false;
+    unsigned int            mutex_count = 1;
+    H5VL_async_t           *parent_obj  = parent_obj1 ? parent_obj1 : parent_obj2;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_link_move_args_t*)calloc(1, sizeof(async_link_move_args_t))) == NULL) {
+    if ((args = (async_link_move_args_t *)calloc(1, sizeof(async_link_move_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -14153,20 +14532,20 @@ async_link_move(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
         goto error;
 
     if (parent_obj1)
-        args->src_obj          = parent_obj1->under_object;
-    args->loc_params1 = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params1));
+        args->src_obj = parent_obj1->under_object;
+    args->loc_params1 = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params1));
     dup_loc_param(args->loc_params1, loc_params1);
     if (parent_obj2)
-        args->dst_obj          = parent_obj2->under_object;
-    args->loc_params2 = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params2));
+        args->dst_obj = parent_obj2->under_object;
+    args->loc_params2 = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params2));
     dup_loc_param(args->loc_params2, loc_params2);
-    if(lcpl_id > 0)
+    if (lcpl_id > 0)
         args->lcpl_id = H5Pcopy(lcpl_id);
-    if(lapl_id > 0)
+    if (lapl_id > 0)
         args->lapl_id = H5Pcopy(lapl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -14177,25 +14556,25 @@ async_link_move(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_link_move_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_link_move_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -14207,13 +14586,13 @@ async_link_move(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -14224,7 +14603,7 @@ async_link_move(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -14253,21 +14632,21 @@ async_link_move(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -14278,7 +14657,7 @@ async_link_move(async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -14299,21 +14678,21 @@ error:
 static void
 async_link_get_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_link_get_args_t *args = (async_link_get_args_t*)(task->args);
-    herr_t status;
+    hbool_t                acquired              = false;
+    unsigned int           mutex_count           = 1;
+    int                    is_lock               = 0;
+    hbool_t                is_lib_state_restored = false;
+    ABT_pool              *pool_ptr;
+    async_task_t          *task = (async_task_t *)foo;
+    async_link_get_args_t *args = (async_link_get_args_t *)(task->args);
+    herr_t                 status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -14332,8 +14711,8 @@ async_link_get_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -14342,10 +14721,12 @@ async_link_get_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -14353,14 +14734,14 @@ async_link_get_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -14371,7 +14752,7 @@ async_link_get_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -14381,29 +14762,30 @@ async_link_get_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLlink_get(args->obj, args->loc_params, task->under_vol_id, args->get_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLlink_get(args->obj, args->loc_params, task->under_vol_id, args->get_type, args->dxpl_id,
+                              args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -14411,31 +14793,31 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -14446,24 +14828,26 @@ done:
 } // End async_link_get_fn
 
 static herr_t
-async_link_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, H5VL_link_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
+async_link_get(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+               const H5VL_loc_params_t *loc_params, H5VL_link_get_t get_type, hid_t dxpl_id, void **req,
+               va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_link_get_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t          *async_task  = NULL;
+    async_link_get_args_t *args        = NULL;
+    bool                   lock_parent = false;
+    bool                   is_blocking = false;
+    hbool_t                acquired    = false;
+    unsigned int           mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_link_get_args_t*)calloc(1, sizeof(async_link_get_args_t))) == NULL) {
+    if ((args = (async_link_get_args_t *)calloc(1, sizeof(async_link_get_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -14480,13 +14864,13 @@ async_link_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
-    args->get_type         = get_type;
-    if(dxpl_id > 0)
+    args->get_type = get_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -14498,25 +14882,25 @@ async_link_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_link_get_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_link_get_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -14528,13 +14912,13 @@ async_link_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -14545,7 +14929,7 @@ async_link_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -14574,21 +14958,21 @@ async_link_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -14599,7 +14983,7 @@ async_link_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *paren
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -14620,21 +15004,21 @@ error:
 static void
 async_link_specific_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_link_specific_args_t *args = (async_link_specific_args_t*)(task->args);
-    herr_t status;
+    hbool_t                     acquired              = false;
+    unsigned int                mutex_count           = 1;
+    int                         is_lock               = 0;
+    hbool_t                     is_lib_state_restored = false;
+    ABT_pool                   *pool_ptr;
+    async_task_t               *task = (async_task_t *)foo;
+    async_link_specific_args_t *args = (async_link_specific_args_t *)(task->args);
+    herr_t                      status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -14653,8 +15037,8 @@ async_link_specific_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -14663,10 +15047,12 @@ async_link_specific_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -14674,14 +15060,14 @@ async_link_specific_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     assert(task->async_obj->magic == ASYNC_MAGIC);
@@ -14695,7 +15081,7 @@ async_link_specific_fn(void *foo)
                 break;
             }
             else {
-                fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+                fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
                 break;
             }
             usleep(1000);
@@ -14705,29 +15091,30 @@ async_link_specific_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLlink_specific(args->obj, args->loc_params, task->under_vol_id, args->specific_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLlink_specific(args->obj, args->loc_params, task->under_vol_id, args->specific_type,
+                                   args->dxpl_id, args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -14735,31 +15122,31 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -14770,24 +15157,26 @@ done:
 } // End async_link_specific_fn
 
 static herr_t
-async_link_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, H5VL_link_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
+async_link_specific(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                    const H5VL_loc_params_t *loc_params, H5VL_link_specific_t specific_type, hid_t dxpl_id,
+                    void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_link_specific_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t               *async_task  = NULL;
+    async_link_specific_args_t *args        = NULL;
+    bool                        lock_parent = false;
+    bool                        is_blocking = false;
+    hbool_t                     acquired    = false;
+    unsigned int                mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_link_specific_args_t*)calloc(1, sizeof(async_link_specific_args_t))) == NULL) {
+    if ((args = (async_link_specific_args_t *)calloc(1, sizeof(async_link_specific_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -14804,13 +15193,13 @@ async_link_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
-    args->specific_type    = specific_type;
-    if(dxpl_id > 0)
+    args->specific_type = specific_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -14822,25 +15211,25 @@ async_link_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_link_specific_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_link_specific_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -14852,13 +15241,13 @@ async_link_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -14869,7 +15258,7 @@ async_link_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -14898,21 +15287,21 @@ async_link_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -14923,7 +15312,7 @@ async_link_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -14944,21 +15333,21 @@ error:
 static void
 async_link_optional_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_link_optional_args_t *args = (async_link_optional_args_t*)(task->args);
-    herr_t status;
+    hbool_t                     acquired              = false;
+    unsigned int                mutex_count           = 1;
+    int                         is_lock               = 0;
+    hbool_t                     is_lib_state_restored = false;
+    ABT_pool                   *pool_ptr;
+    async_task_t               *task = (async_task_t *)foo;
+    async_link_optional_args_t *args = (async_link_optional_args_t *)(task->args);
+    herr_t                      status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -14977,8 +15366,8 @@ async_link_optional_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -14987,10 +15376,12 @@ async_link_optional_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -14998,14 +15389,14 @@ async_link_optional_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -15016,7 +15407,7 @@ async_link_optional_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -15026,29 +15417,30 @@ async_link_optional_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLlink_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLlink_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req,
+                                   args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -15056,30 +15448,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -15090,24 +15482,25 @@ done:
 } // End async_link_optional_fn
 
 static herr_t
-async_link_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_link_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
+async_link_optional(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                    H5VL_link_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_link_optional_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t               *async_task  = NULL;
+    async_link_optional_args_t *args        = NULL;
+    bool                        lock_parent = false;
+    bool                        is_blocking = false;
+    hbool_t                     acquired    = false;
+    unsigned int                mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_link_optional_args_t*)calloc(1, sizeof(async_link_optional_args_t))) == NULL) {
+    if ((args = (async_link_optional_args_t *)calloc(1, sizeof(async_link_optional_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -15120,11 +15513,11 @@ async_link_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->opt_type         = opt_type;
-    if(dxpl_id > 0)
+    args->obj      = parent_obj->under_object;
+    args->opt_type = opt_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -15136,25 +15529,25 @@ async_link_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_link_optional_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_link_optional_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -15166,13 +15559,13 @@ async_link_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -15183,7 +15576,7 @@ async_link_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -15212,21 +15605,21 @@ async_link_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -15237,7 +15630,7 @@ async_link_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -15258,21 +15651,21 @@ error:
 static void
 async_object_open_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_object_open_args_t *args = (async_object_open_args_t*)(task->args);
-    void *obj;
+    hbool_t                   acquired              = false;
+    unsigned int              mutex_count           = 1;
+    int                       is_lock               = 0;
+    hbool_t                   is_lib_state_restored = false;
+    ABT_pool                 *pool_ptr;
+    async_task_t             *task = (async_task_t *)foo;
+    async_object_open_args_t *args = (async_object_open_args_t *)(task->args);
+    void                     *obj;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -15291,8 +15684,8 @@ async_object_open_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -15301,10 +15694,12 @@ async_object_open_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -15312,14 +15707,14 @@ async_object_open_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -15330,7 +15725,7 @@ async_object_open_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -15340,64 +15735,65 @@ async_object_open_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        obj = H5VLobject_open(args->obj, args->loc_params, task->under_vol_id, args->opened_type, args->dxpl_id, args->req);
-    } H5E_END_TRY
+    H5E_BEGIN_TRY
+    {
+        obj = H5VLobject_open(args->obj, args->loc_params, task->under_vol_id, args->opened_type,
+                              args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
     if (NULL == obj) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
     task->async_obj->under_object = obj;
     task->async_obj->is_obj_valid = 1;
-    task->async_obj->create_task = NULL;
+    task->async_obj->create_task  = NULL;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
-    if (async_instance_g && NULL != async_instance_g->qhead.queue )
+    if (async_instance_g && NULL != async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
 #ifdef ENABLE_TIMING
     task->end_time = clock();
@@ -15405,19 +15801,20 @@ done:
     return;
 } // End async_object_open_fn
 
-static H5VL_async_t*
-async_object_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, H5I_type_t *opened_type, hid_t dxpl_id, void **req)
+static H5VL_async_t *
+async_object_open(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                  const H5VL_loc_params_t *loc_params, H5I_type_t *opened_type, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *async_obj = NULL;
-    async_task_t *async_task = NULL;
-    async_object_open_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    H5VL_async_t             *async_obj   = NULL;
+    async_task_t             *async_task  = NULL;
+    async_object_open_args_t *args        = NULL;
+    bool                      lock_parent = false;
+    bool                      is_blocking = false;
+    hbool_t                   acquired    = false;
+    unsigned int              mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
@@ -15427,7 +15824,7 @@ async_object_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     if (qtype == BLOCKING)
         is_blocking = true;
 
-    if ((args = (async_object_open_args_t*)calloc(1, sizeof(async_object_open_args_t))) == NULL) {
+    if ((args = (async_object_open_args_t *)calloc(1, sizeof(async_object_open_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -15438,8 +15835,8 @@ async_object_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     }
     async_obj->file_task_list_head = parent_obj->file_task_list_head;
     async_obj->file_async_obj      = parent_obj->file_async_obj;
-    async_obj->is_col_meta = parent_obj->is_col_meta;
-    async_obj->pool_ptr = &aid->pool;
+    async_obj->is_col_meta         = parent_obj->is_col_meta;
+    async_obj->pool_ptr            = &aid->pool;
     /* create a new task and insert into its file task list */
     if ((async_task = create_async_task()) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
@@ -15453,13 +15850,13 @@ async_object_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
-    args->opened_type      = opened_type;
-    if(dxpl_id > 0)
+    args->opened_type = opened_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -15470,27 +15867,27 @@ async_object_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_object_open_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = async_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_object_open_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = async_obj;
+    async_task->parent_obj   = parent_obj;
 
-    async_obj->create_task = async_task;
+    async_obj->create_task  = async_task;
     async_obj->under_vol_id = async_task->under_vol_id;
 
     /* Lock parent_obj */
@@ -15503,13 +15900,13 @@ async_object_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -15520,7 +15917,7 @@ async_object_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -15549,21 +15946,21 @@ async_object_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -15574,7 +15971,7 @@ async_object_open(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -15595,21 +15992,21 @@ error:
 static void
 async_object_copy_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_object_copy_args_t *args = (async_object_copy_args_t*)(task->args);
-    herr_t status;
+    hbool_t                   acquired              = false;
+    unsigned int              mutex_count           = 1;
+    int                       is_lock               = 0;
+    hbool_t                   is_lib_state_restored = false;
+    ABT_pool                 *pool_ptr;
+    async_task_t             *task = (async_task_t *)foo;
+    async_object_copy_args_t *args = (async_object_copy_args_t *)(task->args);
+    herr_t                    status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -15631,17 +16028,20 @@ async_object_copy_fn(void *foo)
     /*             H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, */
     /*                 H5E_VOL, H5E_CANTCREATE, "Parent task failed"); */
 
-/* #ifdef PRINT_ERROR_STACK */
+    /* #ifdef PRINT_ERROR_STACK */
     /*             H5Eprint2(task->err_stack, stderr); */
-/* #endif */
+    /* #endif */
 
     /*             goto done; */
     /*         } */
-/* #ifdef ENABLE_DBG_MSG */
-    /*         fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__); */
-/* #endif */
-    /*         if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) { */
-    /*             fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func); */
+    /* #ifdef ENABLE_DBG_MSG */
+    /*         fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+     */
+    /* #endif */
+    /*         if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+     * &task->abt_thread) != ABT_SUCCESS) { */
+    /*             fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+     * task->func); */
     /*         } */
 
     /*         goto done; */
@@ -15649,14 +16049,14 @@ async_object_copy_fn(void *foo)
     /* } */
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -15667,7 +16067,7 @@ async_object_copy_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -15677,65 +16077,69 @@ async_object_copy_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLobject_copy(args->src_obj, args->src_loc_params, args->src_name, args->dst_obj, args->dst_loc_params, args->dst_name, task->under_vol_id, args->ocpypl_id, args->lcpl_id, args->dxpl_id, args->req);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLobject_copy(args->src_obj, args->src_loc_params, args->src_name, args->dst_obj,
+                                 args->dst_loc_params, args->dst_name, task->under_vol_id, args->ocpypl_id,
+                                 args->lcpl_id, args->dxpl_id, args->req);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->src_loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->src_loc_params);
     free(args->src_name);
     args->src_name = NULL;
-    free_loc_param((H5VL_loc_params_t*)args->dst_loc_params);
+    free_loc_param((H5VL_loc_params_t *)args->dst_loc_params);
     free(args->dst_name);
     args->dst_name = NULL;
-    if(args->ocpypl_id > 0)    H5Pclose(args->ocpypl_id);
-    if(args->lcpl_id > 0)    H5Pclose(args->lcpl_id);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->ocpypl_id > 0)
+        H5Pclose(args->ocpypl_id);
+    if (args->lcpl_id > 0)
+        H5Pclose(args->lcpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -15746,25 +16150,28 @@ done:
 } // End async_object_copy_fn
 
 static herr_t
-async_object_copy(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj1, const H5VL_loc_params_t *src_loc_params, const char *src_name, H5VL_async_t *parent_obj2, const H5VL_loc_params_t *dst_loc_params, const char *dst_name, hid_t ocpypl_id, hid_t lcpl_id, hid_t dxpl_id, void **req)
+async_object_copy(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj1,
+                  const H5VL_loc_params_t *src_loc_params, const char *src_name, H5VL_async_t *parent_obj2,
+                  const H5VL_loc_params_t *dst_loc_params, const char *dst_name, hid_t ocpypl_id,
+                  hid_t lcpl_id, hid_t dxpl_id, void **req)
 {
-    async_task_t *async_task = NULL;
-    async_object_copy_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    H5VL_async_t *parent_obj = parent_obj1 ? parent_obj1 : parent_obj2;
+    async_task_t             *async_task  = NULL;
+    async_object_copy_args_t *args        = NULL;
+    bool                      lock_parent = false;
+    bool                      is_blocking = false;
+    hbool_t                   acquired    = false;
+    unsigned int              mutex_count = 1;
+    H5VL_async_t             *parent_obj  = parent_obj1 ? parent_obj1 : parent_obj2;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_object_copy_args_t*)calloc(1, sizeof(async_object_copy_args_t))) == NULL) {
+    if ((args = (async_object_copy_args_t *)calloc(1, sizeof(async_object_copy_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -15778,24 +16185,24 @@ async_object_copy(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     async_task->create_time = clock();
 #endif
     if (parent_obj1)
-        args->src_obj          = parent_obj1->under_object;
-    args->src_loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*src_loc_params));
+        args->src_obj = parent_obj1->under_object;
+    args->src_loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*src_loc_params));
     dup_loc_param(args->src_loc_params, src_loc_params);
     if (NULL != src_name)
         args->src_name = strdup(src_name);
     if (parent_obj2)
-        args->dst_obj          = parent_obj2->under_object;
-    args->dst_loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*dst_loc_params));
+        args->dst_obj = parent_obj2->under_object;
+    args->dst_loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*dst_loc_params));
     dup_loc_param(args->dst_loc_params, dst_loc_params);
     if (NULL != dst_name)
         args->dst_name = strdup(dst_name);
-    if(ocpypl_id > 0)
+    if (ocpypl_id > 0)
         args->ocpypl_id = H5Pcopy(ocpypl_id);
-    if(lcpl_id > 0)
+    if (lcpl_id > 0)
         args->lcpl_id = H5Pcopy(lcpl_id);
-    if(dxpl_id > 0)
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
 
     if (req) {
         H5VL_async_t *new_req;
@@ -15806,25 +16213,25 @@ async_object_copy(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_object_copy_fn;
-    async_task->args       = args;
-    async_task->op         = WRITE;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_object_copy_fn;
+    async_task->args         = args;
+    async_task->op           = WRITE;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -15836,13 +16243,13 @@ async_object_copy(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -15853,7 +16260,7 @@ async_object_copy(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -15882,21 +16289,21 @@ async_object_copy(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -15907,7 +16314,7 @@ async_object_copy(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *pa
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -15928,21 +16335,21 @@ error:
 static void
 async_object_get_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_object_get_args_t *args = (async_object_get_args_t*)(task->args);
-    herr_t status;
+    hbool_t                  acquired              = false;
+    unsigned int             mutex_count           = 1;
+    int                      is_lock               = 0;
+    hbool_t                  is_lib_state_restored = false;
+    ABT_pool                *pool_ptr;
+    async_task_t            *task = (async_task_t *)foo;
+    async_object_get_args_t *args = (async_object_get_args_t *)(task->args);
+    herr_t                   status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -15961,8 +16368,8 @@ async_object_get_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -15971,10 +16378,12 @@ async_object_get_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -15982,14 +16391,14 @@ async_object_get_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -16004,7 +16413,7 @@ async_object_get_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -16013,29 +16422,30 @@ async_object_get_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLobject_get(args->obj, args->loc_params, task->under_vol_id, args->get_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLobject_get(args->obj, args->loc_params, task->under_vol_id, args->get_type,
+                                args->dxpl_id, args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -16043,31 +16453,31 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -16078,24 +16488,26 @@ done:
 } // End async_object_get_fn
 
 static herr_t
-async_object_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, H5VL_object_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
+async_object_get(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                 const H5VL_loc_params_t *loc_params, H5VL_object_get_t get_type, hid_t dxpl_id, void **req,
+                 va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_object_get_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t            *async_task  = NULL;
+    async_object_get_args_t *args        = NULL;
+    bool                     lock_parent = false;
+    bool                     is_blocking = false;
+    hbool_t                  acquired    = false;
+    unsigned int             mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_object_get_args_t*)calloc(1, sizeof(async_object_get_args_t))) == NULL) {
+    if ((args = (async_object_get_args_t *)calloc(1, sizeof(async_object_get_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -16112,13 +16524,13 @@ async_object_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
-    args->get_type         = get_type;
-    if(dxpl_id > 0)
+    args->get_type = get_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -16130,25 +16542,25 @@ async_object_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_object_get_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_object_get_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -16165,13 +16577,13 @@ async_object_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
     }
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock file_task_list_mutex\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock file_task_list_mutex\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -16187,12 +16599,12 @@ async_object_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
     /*     } */
     /* } */
     /* else { */
-        if (NULL == req || qtype == ISOLATED)
-            add_task_to_queue(&aid->qhead, async_task, ISOLATED);
-        else if (async_task->async_obj->is_col_meta == true)
-            add_task_to_queue(&aid->qhead, async_task, COLLECTIVE);
-        else
-            add_task_to_queue(&aid->qhead, async_task, REGULAR);
+    if (NULL == req || qtype == ISOLATED)
+        add_task_to_queue(&aid->qhead, async_task, ISOLATED);
+    else if (async_task->async_obj->is_col_meta == true)
+        add_task_to_queue(&aid->qhead, async_task, COLLECTIVE);
+    else
+        add_task_to_queue(&aid->qhead, async_task, REGULAR);
     /* } */
 
     if (lock_parent && ABT_mutex_unlock(parent_obj->obj_mutex) != ABT_SUCCESS) {
@@ -16211,21 +16623,21 @@ async_object_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -16236,7 +16648,7 @@ async_object_get(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *par
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -16257,21 +16669,21 @@ error:
 static void
 async_object_specific_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_object_specific_args_t *args = (async_object_specific_args_t*)(task->args);
-    herr_t status;
+    hbool_t                       acquired              = false;
+    unsigned int                  mutex_count           = 1;
+    int                           is_lock               = 0;
+    hbool_t                       is_lib_state_restored = false;
+    ABT_pool                     *pool_ptr;
+    async_task_t                 *task = (async_task_t *)foo;
+    async_object_specific_args_t *args = (async_object_specific_args_t *)(task->args);
+    herr_t                        status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -16290,8 +16702,8 @@ async_object_specific_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -16300,10 +16712,12 @@ async_object_specific_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -16311,14 +16725,14 @@ async_object_specific_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -16331,7 +16745,7 @@ async_object_specific_fn(void *foo)
                 break;
             }
             else {
-                fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+                fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
                 break;
             }
             usleep(1000);
@@ -16341,29 +16755,30 @@ async_object_specific_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLobject_specific(args->obj, args->loc_params, task->under_vol_id, args->specific_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLobject_specific(args->obj, args->loc_params, task->under_vol_id, args->specific_type,
+                                     args->dxpl_id, args->req, args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -16371,31 +16786,31 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    free_loc_param((H5VL_loc_params_t*)args->loc_params);
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    free_loc_param((H5VL_loc_params_t *)args->loc_params);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -16406,17 +16821,19 @@ done:
 } // End async_object_specific_fn
 
 static herr_t
-async_object_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, const H5VL_loc_params_t *loc_params, H5VL_object_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
+async_object_specific(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                      const H5VL_loc_params_t *loc_params, H5VL_object_specific_t specific_type,
+                      hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_object_specific_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t                 *async_task  = NULL;
+    async_object_specific_args_t *args        = NULL;
+    bool                          lock_parent = false;
+    bool                          is_blocking = false;
+    hbool_t                       acquired    = false;
+    unsigned int                  mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
@@ -16426,7 +16843,7 @@ async_object_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
     if (qtype == BLOCKING)
         is_blocking = true;
 
-    if ((args = (async_object_specific_args_t*)calloc(1, sizeof(async_object_specific_args_t))) == NULL) {
+    if ((args = (async_object_specific_args_t *)calloc(1, sizeof(async_object_specific_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -16443,13 +16860,13 @@ async_object_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
         goto error;
     if (loc_params->type == H5VL_OBJECT_BY_IDX && loc_params->loc_data.loc_by_idx.lapl_id < 0)
         goto error;
-    args->obj              = parent_obj->under_object;
-    args->loc_params = (H5VL_loc_params_t*)calloc(1, sizeof(*loc_params));
+    args->obj        = parent_obj->under_object;
+    args->loc_params = (H5VL_loc_params_t *)calloc(1, sizeof(*loc_params));
     dup_loc_param(args->loc_params, loc_params);
-    args->specific_type    = specific_type;
-    if(dxpl_id > 0)
+    args->specific_type = specific_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -16461,25 +16878,25 @@ async_object_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_object_specific_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_object_specific_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -16491,13 +16908,13 @@ async_object_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
     lock_parent = true;
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -16508,7 +16925,7 @@ async_object_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -16537,21 +16954,21 @@ async_object_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -16562,7 +16979,7 @@ async_object_specific(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -16583,21 +17000,21 @@ error:
 static void
 async_object_optional_fn(void *foo)
 {
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    int is_lock = 0;
-    hbool_t is_lib_state_restored = false;
-    ABT_pool *pool_ptr;
-    async_task_t *task = (async_task_t*)foo;
-    async_object_optional_args_t *args = (async_object_optional_args_t*)(task->args);
-    herr_t status;
+    hbool_t                       acquired              = false;
+    unsigned int                  mutex_count           = 1;
+    int                           is_lock               = 0;
+    hbool_t                       is_lib_state_restored = false;
+    ABT_pool                     *pool_ptr;
+    async_task_t                 *task = (async_task_t *)foo;
+    async_object_optional_args_t *args = (async_object_optional_args_t *)(task->args);
+    herr_t                        status;
 
 #ifdef ENABLE_TIMING
     task->start_time = clock();
 #endif
 
 #ifdef ENABLE_LOG
-    fprintf(stdout,"  [ASYNC ABT LOG] entering %s\n", __func__);
+    fprintf(stdout, "  [ASYNC ABT LOG] entering %s\n", __func__);
     fflush(stdout);
 #endif
     assert(args);
@@ -16616,8 +17033,8 @@ async_object_optional_fn(void *foo)
             if (check_parent_task(task->parent_obj) != 0) {
                 task->err_stack = H5Ecreate_stack();
                 H5Eappend_stack(task->err_stack, task->parent_obj->create_task->err_stack, false);
-                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g,
-                    H5E_VOL, H5E_CANTCREATE, "Parent task failed");
+                H5Epush(task->err_stack, __FILE__, __func__, __LINE__, async_error_class_g, H5E_VOL,
+                        H5E_CANTCREATE, "Parent task failed");
 
 #ifdef PRINT_ERROR_STACK
                 H5Eprint2(task->err_stack, stderr);
@@ -16626,10 +17043,12 @@ async_object_optional_fn(void *foo)
                 goto done;
             }
 #ifdef ENABLE_DBG_MSG
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s parent object is NULL, re-insert to pool\n", __func__);
 #endif
-            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL, &task->abt_thread) != ABT_SUCCESS) {
-                fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__, task->func);
+            if (ABT_thread_create(*task->async_obj->pool_ptr, task->func, task, ABT_THREAD_ATTR_NULL,
+                                  &task->abt_thread) != ABT_SUCCESS) {
+                fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_thread_create failed for %p\n", __func__,
+                        task->func);
             }
 
             goto done;
@@ -16637,14 +17056,14 @@ async_object_optional_fn(void *foo)
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: trying to aquire global lock\n", __func__);
 #endif
 
     if (check_app_acquire_mutex(task, &mutex_count, &acquired) < 0)
         goto done;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s: global lock acquired\n", __func__);
 #endif
 
     /* Aquire async obj mutex and set the obj */
@@ -16655,7 +17074,7 @@ async_object_optional_fn(void *foo)
             break;
         }
         else {
-            fprintf(stderr,"  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT DBG] %s error with try_lock\n", __func__);
             break;
         }
         usleep(1000);
@@ -16665,29 +17084,30 @@ async_object_optional_fn(void *foo)
     // Restore previous library state
     assert(task->h5_state);
     if (H5VLstart_lib_state() < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLstart_lib_state failed\n", __func__);
         goto done;
     }
     if (H5VLrestore_lib_state(task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLrestore_lib_state failed\n", __func__);
         goto done;
     }
     is_lib_state_restored = true;
 
-
     /* Try executing operation, without default error stack handling */
-    H5E_BEGIN_TRY {
-        status = H5VLobject_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req, args->arguments);
-    } H5E_END_TRY
-    if ( status < 0 ) {
+    H5E_BEGIN_TRY
+    {
+        status = H5VLobject_optional(args->obj, task->under_vol_id, args->opt_type, args->dxpl_id, args->req,
+                                     args->arguments);
+    }
+    H5E_END_TRY
+    if (status < 0) {
         if ((task->err_stack = H5Eget_current_stack()) < 0)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s H5Eget_current_stack failed\n", __func__);
         goto done;
     }
 
-
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT LOG] Argobots execute %s success\n", __func__);
 #endif
 
 done:
@@ -16695,30 +17115,30 @@ done:
     va_end(args->arguments);
 
     fflush(stdout);
-    if(is_lib_state_restored && H5VLfinish_lib_state() < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
+    if (is_lib_state_restored && H5VLfinish_lib_state() < 0)
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfinish_lib_state failed\n", __func__);
     if (NULL != task->h5_state && H5VLfree_lib_state(task->h5_state) < 0)
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5VLfree_lib_state failed\n", __func__);
     task->h5_state = NULL;
 
-    if(args->dxpl_id > 0)    H5Pclose(args->dxpl_id);
+    if (args->dxpl_id > 0)
+        H5Pclose(args->dxpl_id);
 
     if (is_lock == 1) {
         if (ABT_mutex_unlock(task->async_obj->obj_mutex) != ABT_SUCCESS)
-            fprintf(stderr,"  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
+            fprintf(stderr, "  [ASYNC ABT ERROR] %s ABT_mutex_unlock failed\n", __func__);
     }
-
 
     ABT_eventual_set(task->eventual, NULL, 0);
     task->in_abt_pool = 0;
-    task->is_done = 1;
+    task->is_done     = 1;
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
+    fprintf(stderr, "  [ASYNC ABT DBG] %s releasing global lock\n", __func__);
 #endif
     check_app_wait();
     if (acquired == true && H5TSmutex_release(&mutex_count) < 0) {
-        fprintf(stderr,"  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
+        fprintf(stderr, "  [ASYNC ABT ERROR] %s H5TSmutex_release failed\n", __func__);
     }
     if (async_instance_g && NULL != async_instance_g->qhead.queue && async_instance_g->start_abt_push)
         push_task_to_abt_pool(&async_instance_g->qhead, *pool_ptr);
@@ -16729,24 +17149,25 @@ done:
 } // End async_object_optional_fn
 
 static herr_t
-async_object_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t *parent_obj, H5VL_object_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
+async_object_optional(task_list_qtype qtype, async_instance_t *aid, H5VL_async_t *parent_obj,
+                      H5VL_object_optional_t opt_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    async_task_t *async_task = NULL;
-    async_object_optional_args_t *args = NULL;
-    bool lock_parent = false;
-    bool is_blocking = false;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
+    async_task_t                 *async_task  = NULL;
+    async_object_optional_args_t *args        = NULL;
+    bool                          lock_parent = false;
+    bool                          is_blocking = false;
+    hbool_t                       acquired    = false;
+    unsigned int                  mutex_count = 1;
 
 #ifdef ENABLE_LOG
-    fprintf(stderr,"  [ASYNC VOL LOG] entering %s\n", __func__);
+    fprintf(stderr, "  [ASYNC VOL LOG] entering %s\n", __func__);
 #endif
 
     assert(aid);
     assert(parent_obj);
     assert(parent_obj->magic == ASYNC_MAGIC);
 
-    if ((args = (async_object_optional_args_t*)calloc(1, sizeof(async_object_optional_args_t))) == NULL) {
+    if ((args = (async_object_optional_args_t *)calloc(1, sizeof(async_object_optional_args_t))) == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with calloc\n", __func__);
         goto error;
     }
@@ -16759,11 +17180,11 @@ async_object_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
 #ifdef ENABLE_TIMING
     async_task->create_time = clock();
 #endif
-    args->obj              = parent_obj->under_object;
-    args->opt_type         = opt_type;
-    if(dxpl_id > 0)
+    args->obj      = parent_obj->under_object;
+    args->opt_type = opt_type;
+    if (dxpl_id > 0)
         args->dxpl_id = H5Pcopy(dxpl_id);
-    args->req              = req;
+    args->req = req;
     va_copy(args->arguments, arguments);
 
     if (req) {
@@ -16775,25 +17196,25 @@ async_object_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
         new_req->my_task = async_task;
         /* new_req->under_object = new_req; */
         new_req->file_async_obj = parent_obj->file_async_obj;
-        *req = (void*)new_req;
+        *req                    = (void *)new_req;
     }
     else {
-        is_blocking = true;
+        is_blocking                      = true;
         async_instance_g->start_abt_push = true;
     }
 
     // Retrieve current library state
-    if ( H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
+    if (H5VLretrieve_lib_state(&async_task->h5_state) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s H5VLretrieve_lib_state failed\n", __func__);
         goto done;
     }
 
-    async_task->func       = async_object_optional_fn;
-    async_task->args       = args;
-    async_task->op         = READ;
-    async_task->under_vol_id  = parent_obj->under_vol_id;
-    async_task->async_obj  = parent_obj;
-    async_task->parent_obj = parent_obj;
+    async_task->func         = async_object_optional_fn;
+    async_task->args         = args;
+    async_task->op           = READ;
+    async_task->under_vol_id = parent_obj->under_vol_id;
+    async_task->async_obj    = parent_obj;
+    async_task->parent_obj   = parent_obj;
 
     /* Lock parent_obj */
     while (1) {
@@ -16805,13 +17226,13 @@ async_object_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
     lock_parent = true;
 
     if (ABT_mutex_lock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_lock\n", __func__);
         goto done;
     }
     /* Insert it into the file task list */
     DL_APPEND2(parent_obj->file_task_list_head, async_task, file_list_prev, file_list_next);
     if (ABT_mutex_unlock(parent_obj->file_async_obj->file_task_list_mutex) != ABT_SUCCESS) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_unlock\n", __func__);
         goto done;
     }
     parent_obj->task_cnt++;
@@ -16822,7 +17243,7 @@ async_object_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
             add_task_to_queue(&aid->qhead, async_task, DEPENDENT);
         }
         else {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s parent task not created\n", __func__);
             goto error;
         }
     }
@@ -16851,21 +17272,21 @@ async_object_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
             push_task_to_abt_pool(&aid->qhead, aid->pool);
 
         if (H5TSmutex_release(&mutex_count) < 0) {
-            fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
+            fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_release failed\n", __func__);
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s waiting to finish all previous tasks\n", __func__);
 #endif
         if (ABT_eventual_wait(async_task->eventual, NULL) != ABT_SUCCESS) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_eventual_wait\n", __func__);
             goto error;
         }
 #ifdef ENABLE_DBG_MSG
-        fprintf(stderr,"  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
+        fprintf(stderr, "  [ASYNC VOL DBG] %s finished all previous tasks, proceed\n", __func__);
 #endif
         while (acquired == false) {
             if (H5TSmutex_acquire(mutex_count, &acquired) < 0) {
-                fprintf(stderr,"  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
+                fprintf(stderr, "  [ASYNC VOL ERROR] %s H5TSmutex_acquire failed\n", __func__);
                 goto done;
             }
         }
@@ -16876,7 +17297,7 @@ async_object_optional(task_list_qtype qtype, async_instance_t* aid, H5VL_async_t
     }
 
 #ifdef ENABLE_DBG_MSG
-    fprintf(stderr,"  [ASYNC VOL DBG] leaving %s \n", __func__);
+    fprintf(stderr, "  [ASYNC VOL DBG] leaving %s \n", __func__);
 #endif
 
 done:
@@ -16894,7 +17315,6 @@ error:
     return -1;
 } // End async_object_optional
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL__async_new_obj
  *
@@ -16913,8 +17333,8 @@ H5VL_async_new_obj(void *under_obj, hid_t under_vol_id)
 {
     H5VL_async_t *new_obj;
 
-    new_obj = (H5VL_async_t *)calloc(1, sizeof(H5VL_async_t));
-    new_obj->magic = ASYNC_MAGIC;
+    new_obj               = (H5VL_async_t *)calloc(1, sizeof(H5VL_async_t));
+    new_obj->magic        = ASYNC_MAGIC;
     new_obj->under_object = under_obj;
     new_obj->under_vol_id = under_vol_id;
     H5Iinc_ref(new_obj->under_vol_id);
@@ -16927,7 +17347,6 @@ H5VL_async_new_obj(void *under_obj, hid_t under_vol_id)
     return new_obj;
 } /* end H5VL__async_new_obj() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL__async_free_obj
  *
@@ -16955,7 +17374,7 @@ H5VL_async_free_obj(H5VL_async_t *obj)
 
     H5Eset_current_stack(err_id);
 
-    if (obj->obj_mutex && ABT_mutex_free(&(obj->obj_mutex)) != ABT_SUCCESS) 
+    if (obj->obj_mutex && ABT_mutex_free(&(obj->obj_mutex)) != ABT_SUCCESS)
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with ABT_mutex_free\n", __func__);
 
     memset(obj, 0, sizeof(H5VL_async_t));
@@ -16964,7 +17383,6 @@ H5VL_async_free_obj(H5VL_async_t *obj)
     return 0;
 } /* end H5VL__async_free_obj() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_info_copy
  *
@@ -16979,7 +17397,7 @@ static void *
 H5VL_async_info_copy(const void *_info)
 {
     const H5VL_async_info_t *info = (const H5VL_async_info_t *)_info;
-    H5VL_async_info_t *new_info;
+    H5VL_async_info_t       *new_info;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL INFO Copy\n");
@@ -16991,13 +17409,12 @@ H5VL_async_info_copy(const void *_info)
     /* Increment reference count on underlying VOL ID, and copy the VOL info */
     new_info->under_vol_id = info->under_vol_id;
     H5Iinc_ref(new_info->under_vol_id);
-    if(info->under_vol_info)
+    if (info->under_vol_info)
         H5VLcopy_connector_info(new_info->under_vol_id, &(new_info->under_vol_info), info->under_vol_info);
 
     return new_info;
 } /* end H5VL_async_info_copy() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_info_cmp
  *
@@ -17028,18 +17445,17 @@ H5VL_async_info_cmp(int *cmp_value, const void *_info1, const void *_info2)
 
     /* Compare under VOL connector classes */
     H5VLcmp_connector_cls(cmp_value, info1->under_vol_id, info2->under_vol_id);
-    if(*cmp_value != 0)
+    if (*cmp_value != 0)
         return 0;
 
     /* Compare under VOL connector info objects */
     H5VLcmp_connector_info(cmp_value, info1->under_vol_id, info1->under_vol_info, info2->under_vol_info);
-    if(*cmp_value != 0)
+    if (*cmp_value != 0)
         return 0;
 
     return 0;
 } /* end H5VL_async_info_cmp() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_info_free
  *
@@ -17057,7 +17473,7 @@ static herr_t
 H5VL_async_info_free(void *_info)
 {
     H5VL_async_info_t *info = (H5VL_async_info_t *)_info;
-    hid_t err_id;
+    hid_t              err_id;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL INFO Free\n");
@@ -17066,7 +17482,7 @@ H5VL_async_info_free(void *_info)
     err_id = H5Eget_current_stack();
 
     /* Release underlying VOL ID and info */
-    if(info->under_vol_info)
+    if (info->under_vol_info)
         H5VLfree_connector_info(info->under_vol_id, info->under_vol_info);
     H5Idec_ref(info->under_vol_id);
 
@@ -17078,7 +17494,6 @@ H5VL_async_info_free(void *_info)
     return 0;
 } /* end H5VL_async_info_free() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_info_to_str
  *
@@ -17092,10 +17507,10 @@ H5VL_async_info_free(void *_info)
 static herr_t
 H5VL_async_info_to_str(const void *_info, char **str)
 {
-    const H5VL_async_info_t *info = (const H5VL_async_info_t *)_info;
-    H5VL_class_value_t under_value = (H5VL_class_value_t)-1;
-    char *under_vol_string = NULL;
-    size_t under_vol_str_len = 0;
+    const H5VL_async_info_t *info              = (const H5VL_async_info_t *)_info;
+    H5VL_class_value_t       under_value       = (H5VL_class_value_t)-1;
+    char                    *under_vol_string  = NULL;
+    size_t                   under_vol_str_len = 0;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL INFO To String\n");
@@ -17106,7 +17521,7 @@ H5VL_async_info_to_str(const void *_info, char **str)
     H5VLconnector_info_to_str(info->under_vol_info, info->under_vol_id, &under_vol_string);
 
     /* Determine length of underlying VOL info string */
-    if(under_vol_string)
+    if (under_vol_string)
         under_vol_str_len = strlen(under_vol_string);
 
     /* Allocate space for our info */
@@ -17118,12 +17533,12 @@ H5VL_async_info_to_str(const void *_info, char **str)
      * call had problems on Windows until recently. So, to be as platform-independent
      * as we can, we're using sprintf() instead.
      */
-    sprintf(*str, "under_vol=%u;under_info={%s}", (unsigned)under_value, (under_vol_string ? under_vol_string : ""));
+    sprintf(*str, "under_vol=%u;under_info={%s}", (unsigned)under_value,
+            (under_vol_string ? under_vol_string : ""));
 
     return 0;
 } /* end H5VL_async_info_to_str() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_str_to_info
  *
@@ -17138,10 +17553,10 @@ static herr_t
 H5VL_async_str_to_info(const char *str, void **_info)
 {
     H5VL_async_info_t *info;
-    unsigned under_vol_value;
-    const char *under_vol_info_start, *under_vol_info_end;
-    hid_t under_vol_id;
-    void *under_vol_info = NULL;
+    unsigned           under_vol_value;
+    const char        *under_vol_info_start, *under_vol_info_end;
+    hid_t              under_vol_id;
+    void              *under_vol_info = NULL;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL INFO String To Info\n");
@@ -17149,15 +17564,16 @@ H5VL_async_str_to_info(const char *str, void **_info)
 
     /* Retrieve the underlying VOL connector value and info */
     sscanf(str, "under_vol=%u;", &under_vol_value);
-    under_vol_id = H5VLregister_connector_by_value((H5VL_class_value_t)under_vol_value, H5P_DEFAULT);
+    under_vol_id         = H5VLregister_connector_by_value((H5VL_class_value_t)under_vol_value, H5P_DEFAULT);
     under_vol_info_start = strchr(str, '{');
-    under_vol_info_end = strrchr(str, '}');
+    under_vol_info_end   = strrchr(str, '}');
     assert(under_vol_info_end > under_vol_info_start);
-    if(under_vol_info_end != (under_vol_info_start + 1)) {
+    if (under_vol_info_end != (under_vol_info_start + 1)) {
         char *under_vol_info_str;
 
         under_vol_info_str = (char *)malloc((size_t)(under_vol_info_end - under_vol_info_start));
-        memcpy(under_vol_info_str, under_vol_info_start + 1, (size_t)((under_vol_info_end - under_vol_info_start) - 1));
+        memcpy(under_vol_info_str, under_vol_info_start + 1,
+               (size_t)((under_vol_info_end - under_vol_info_start) - 1));
         *(under_vol_info_str + (under_vol_info_end - under_vol_info_start)) = '\0';
 
         H5VLconnector_str_to_info(under_vol_info_str, under_vol_id, &under_vol_info);
@@ -17166,8 +17582,8 @@ H5VL_async_str_to_info(const char *str, void **_info)
     } /* end else */
 
     /* Allocate new async VOL connector info and set its fields */
-    info = (H5VL_async_info_t *)calloc(1, sizeof(H5VL_async_info_t));
-    info->under_vol_id = under_vol_id;
+    info                 = (H5VL_async_info_t *)calloc(1, sizeof(H5VL_async_info_t));
+    info->under_vol_id   = under_vol_id;
     info->under_vol_info = under_vol_info;
 
     /* Set return value */
@@ -17176,7 +17592,6 @@ H5VL_async_str_to_info(const char *str, void **_info)
     return 0;
 } /* end H5VL_async_str_to_info() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_get_object
  *
@@ -17199,7 +17614,6 @@ H5VL_async_get_object(const void *obj)
     return H5VLget_object(o->under_object, o->under_vol_id);
 } /* end H5VL_async_get_object() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_get_wrap_ctx
  *
@@ -17213,16 +17627,16 @@ H5VL_async_get_object(const void *obj)
 static herr_t
 H5VL_async_get_wrap_ctx(const void *obj, void **wrap_ctx)
 {
-    const H5VL_async_t *o_async = (const H5VL_async_t *)obj;
-    hid_t under_vol_id = 0;
-    void *under_object = NULL;
+    const H5VL_async_t    *o_async      = (const H5VL_async_t *)obj;
+    hid_t                  under_vol_id = 0;
+    void                  *under_object = NULL;
     H5VL_async_wrap_ctx_t *new_wrap_ctx;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL WRAP CTX Get\n");
 #endif
 
-    assert (o_async->magic == ASYNC_MAGIC);
+    assert(o_async->magic == ASYNC_MAGIC);
 
     /* Allocate new VOL object wrapping context for the async connector */
     new_wrap_ctx = (H5VL_async_wrap_ctx_t *)calloc(1, sizeof(H5VL_async_wrap_ctx_t));
@@ -17234,7 +17648,7 @@ H5VL_async_get_wrap_ctx(const void *obj, void **wrap_ctx)
         under_vol_id = o_async->file_async_obj->under_vol_id;
     }
     else {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5VL_async_get_wrap_ctx\n");
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5VL_async_get_wrap_ctx\n");
         return -1;
     }
 
@@ -17254,7 +17668,6 @@ H5VL_async_get_wrap_ctx(const void *obj, void **wrap_ctx)
     return 0;
 } /* end H5VL_async_get_wrap_ctx() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_wrap_object
  *
@@ -17269,8 +17682,8 @@ static void *
 H5VL_async_wrap_object(void *obj, H5I_type_t obj_type, void *_wrap_ctx)
 {
     H5VL_async_wrap_ctx_t *wrap_ctx = (H5VL_async_wrap_ctx_t *)_wrap_ctx;
-    H5VL_async_t *new_obj;
-    void *under;
+    H5VL_async_t          *new_obj;
+    void                  *under;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL WRAP Object\n");
@@ -17278,8 +17691,8 @@ H5VL_async_wrap_object(void *obj, H5I_type_t obj_type, void *_wrap_ctx)
 
     /* Wrap the object with the underlying VOL */
     under = H5VLwrap_object(obj, obj_type, wrap_ctx->under_vol_id, wrap_ctx->under_wrap_ctx);
-    if(under) {
-        new_obj = H5VL_async_new_obj(under, wrap_ctx->under_vol_id);
+    if (under) {
+        new_obj                 = H5VL_async_new_obj(under, wrap_ctx->under_vol_id);
         new_obj->file_async_obj = wrap_ctx->file_async_obj;
     }
     else
@@ -17288,7 +17701,6 @@ H5VL_async_wrap_object(void *obj, H5I_type_t obj_type, void *_wrap_ctx)
     return new_obj;
 } /* end H5VL_async_wrap_object() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_unwrap_object
  *
@@ -17304,7 +17716,7 @@ static void *
 H5VL_async_unwrap_object(void *obj)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    void *under;
+    void         *under;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL UNWRAP Object\n");
@@ -17313,13 +17725,12 @@ H5VL_async_unwrap_object(void *obj)
     /* Unrap the object with the underlying VOL */
     under = H5VLunwrap_object(o->under_object, o->under_vol_id);
 
-    if(under)
+    if (under)
         H5VL_async_free_obj(o);
 
     return under;
 } /* end H5VL_async_unwrap_object() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_free_wrap_ctx
  *
@@ -17337,7 +17748,7 @@ static herr_t
 H5VL_async_free_wrap_ctx(void *_wrap_ctx)
 {
     H5VL_async_wrap_ctx_t *wrap_ctx = (H5VL_async_wrap_ctx_t *)_wrap_ctx;
-    hid_t err_id;
+    hid_t                  err_id;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL WRAP CTX Free\n");
@@ -17346,7 +17757,7 @@ H5VL_async_free_wrap_ctx(void *_wrap_ctx)
     err_id = H5Eget_current_stack();
 
     /* Release underlying VOL ID and wrap context */
-    if(wrap_ctx->under_wrap_ctx)
+    if (wrap_ctx->under_wrap_ctx)
         H5VLfree_wrap_ctx(wrap_ctx->under_wrap_ctx, wrap_ctx->under_vol_id);
     H5Idec_ref(wrap_ctx->under_vol_id);
 
@@ -17358,7 +17769,6 @@ H5VL_async_free_wrap_ctx(void *_wrap_ctx)
     return 0;
 } /* end H5VL_async_free_wrap_ctx() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_attr_create
  *
@@ -17370,9 +17780,8 @@ H5VL_async_free_wrap_ctx(void *_wrap_ctx)
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_attr_create(void *obj, const H5VL_loc_params_t *loc_params,
-                       const char *name, hid_t type_id, hid_t space_id, hid_t acpl_id,
-                       hid_t aapl_id, hid_t dxpl_id, void **req)
+H5VL_async_attr_create(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t type_id,
+                       hid_t space_id, hid_t acpl_id, hid_t aapl_id, hid_t dxpl_id, void **req)
 {
     H5VL_async_t *attr;
     H5VL_async_t *o = (H5VL_async_t *)obj;
@@ -17381,12 +17790,12 @@ H5VL_async_attr_create(void *obj, const H5VL_loc_params_t *loc_params,
     printf("------- ASYNC VOL ATTRIBUTE Create\n");
 #endif
 
-    attr = async_attr_create(async_instance_g, o, loc_params, name, type_id, space_id, acpl_id, aapl_id, dxpl_id, req);
+    attr = async_attr_create(async_instance_g, o, loc_params, name, type_id, space_id, acpl_id, aapl_id,
+                             dxpl_id, req);
 
-    return (void*)attr;
+    return (void *)attr;
 } /* end H5VL_async_attr_create() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_attr_open
  *
@@ -17398,8 +17807,8 @@ H5VL_async_attr_create(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_attr_open(void *obj, const H5VL_loc_params_t *loc_params,
-                     const char *name, hid_t aapl_id, hid_t dxpl_id, void **req)
+H5VL_async_attr_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t aapl_id,
+                     hid_t dxpl_id, void **req)
 {
     H5VL_async_t *attr;
     H5VL_async_t *o = (H5VL_async_t *)obj;
@@ -17413,7 +17822,6 @@ H5VL_async_attr_open(void *obj, const H5VL_loc_params_t *loc_params,
     return (void *)attr;
 } /* end H5VL_async_attr_open() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_attr_read
  *
@@ -17425,24 +17833,22 @@ H5VL_async_attr_open(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_attr_read(void *attr, hid_t mem_type_id, void *buf,
-                     hid_t dxpl_id, void **req)
+H5VL_async_attr_read(void *attr, hid_t mem_type_id, void *buf, hid_t dxpl_id, void **req)
 {
     H5VL_async_t *o = (H5VL_async_t *)attr;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL ATTRIBUTE Read\n");
 #endif
 
-    if ((ret_value = async_attr_read(async_instance_g, o, mem_type_id, buf, dxpl_id, req)) < 0 ) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_attr_read\n");
+    if ((ret_value = async_attr_read(async_instance_g, o, mem_type_id, buf, dxpl_id, req)) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_attr_read\n");
     }
 
     return ret_value;
 } /* end H5VL_async_attr_read() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_attr_write
  *
@@ -17454,24 +17860,22 @@ H5VL_async_attr_read(void *attr, hid_t mem_type_id, void *buf,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_attr_write(void *attr, hid_t mem_type_id, const void *buf,
-                      hid_t dxpl_id, void **req)
+H5VL_async_attr_write(void *attr, hid_t mem_type_id, const void *buf, hid_t dxpl_id, void **req)
 {
     H5VL_async_t *o = (H5VL_async_t *)attr;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL ATTRIBUTE Write\n");
 #endif
 
-    if ((ret_value = async_attr_write(async_instance_g, o, mem_type_id, buf, dxpl_id, req)) < 0 ) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_attr_write\n");
+    if ((ret_value = async_attr_write(async_instance_g, o, mem_type_id, buf, dxpl_id, req)) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_attr_write\n");
     }
 
     return ret_value;
 } /* end H5VL_async_attr_write() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_attr_get
  *
@@ -17483,24 +17887,22 @@ H5VL_async_attr_write(void *attr, hid_t mem_type_id, const void *buf,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_attr_get(void *obj, H5VL_attr_get_t get_type, hid_t dxpl_id,
-                    void **req, va_list arguments)
+H5VL_async_attr_get(void *obj, H5VL_attr_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL ATTRIBUTE Get\n");
 #endif
 
-    if ((ret_value = async_attr_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_attr_get\n");
+    if ((ret_value = async_attr_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_attr_get\n");
 
     return ret_value;
 } /* end H5VL_async_attr_get() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_attr_specific
  *
@@ -17512,11 +17914,11 @@ H5VL_async_attr_get(void *obj, H5VL_attr_get_t get_type, hid_t dxpl_id,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_attr_specific(void *obj, const H5VL_loc_params_t *loc_params,
-                         H5VL_attr_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_attr_specific(void *obj, const H5VL_loc_params_t *loc_params, H5VL_attr_specific_t specific_type,
+                         hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -17525,13 +17927,13 @@ H5VL_async_attr_specific(void *obj, const H5VL_loc_params_t *loc_params,
     if (H5VL_ATTR_EXISTS == specific_type)
         qtype = BLOCKING;
 
-    if ((ret_value = async_attr_specific(qtype, async_instance_g, o, loc_params, specific_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_attr_specific\n");
+    if ((ret_value = async_attr_specific(qtype, async_instance_g, o, loc_params, specific_type, dxpl_id, req,
+                                         arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_attr_specific\n");
 
     return ret_value;
 } /* end H5VL_async_attr_specific() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_attr_optional
  *
@@ -17543,24 +17945,23 @@ H5VL_async_attr_specific(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_attr_optional(void *obj, H5VL_attr_optional_t opt_type,
-                         hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_attr_optional(void *obj, H5VL_attr_optional_t opt_type, hid_t dxpl_id, void **req,
+                         va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL ATTRIBUTE Optional\n");
 #endif
 
-    if ((ret_value = async_attr_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_attr_optional\n");
+    if ((ret_value = async_attr_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_attr_optional\n");
 
     return ret_value;
 } /* end H5VL_async_attr_optional() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_attr_close
  *
@@ -17574,29 +17975,28 @@ H5VL_async_attr_optional(void *obj, H5VL_attr_optional_t opt_type,
 static herr_t
 H5VL_async_attr_close(void *attr, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *o = (H5VL_async_t *)attr;
-    herr_t ret_value;
-    hbool_t is_term;
+    H5VL_async_t   *o = (H5VL_async_t *)attr;
+    herr_t          ret_value;
+    hbool_t         is_term;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL ATTRIBUTE Close\n");
 #endif
 
-    if ((ret_value = H5is_library_terminating(&is_term)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5is_library_terminating\n");
+    if ((ret_value = H5is_library_terminating(&is_term)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5is_library_terminating\n");
 
     /* If the library is shutting down, execute the close synchronously */
-    if (is_term) 
+    if (is_term)
         qtype = BLOCKING;
 
-    if ((ret_value = async_attr_close(qtype, async_instance_g, o, dxpl_id, req)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_attr_close\n");
+    if ((ret_value = async_attr_close(qtype, async_instance_g, o, dxpl_id, req)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_attr_close\n");
 
     return ret_value;
 } /* end H5VL_async_attr_close() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_dataset_create
  *
@@ -17608,9 +18008,9 @@ H5VL_async_attr_close(void *attr, hid_t dxpl_id, void **req)
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_dataset_create(void *obj, const H5VL_loc_params_t *loc_params,
-                          const char *name, hid_t lcpl_id, hid_t type_id, hid_t space_id,
-                          hid_t dcpl_id, hid_t dapl_id, hid_t dxpl_id, void **req)
+H5VL_async_dataset_create(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t lcpl_id,
+                          hid_t type_id, hid_t space_id, hid_t dcpl_id, hid_t dapl_id, hid_t dxpl_id,
+                          void **req)
 {
     H5VL_async_t *dset;
     H5VL_async_t *o = (H5VL_async_t *)obj;
@@ -17619,12 +18019,12 @@ H5VL_async_dataset_create(void *obj, const H5VL_loc_params_t *loc_params,
     printf("------- ASYNC VOL DATASET Create\n");
 #endif
 
-    dset = async_dataset_create(async_instance_g, o, loc_params, name, lcpl_id, type_id, space_id, dcpl_id,  dapl_id, dxpl_id, req);
+    dset = async_dataset_create(async_instance_g, o, loc_params, name, lcpl_id, type_id, space_id, dcpl_id,
+                                dapl_id, dxpl_id, req);
 
     return (void *)dset;
 } /* end H5VL_async_dataset_create() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_dataset_open
  *
@@ -17636,11 +18036,11 @@ H5VL_async_dataset_create(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_dataset_open(void *obj, const H5VL_loc_params_t *loc_params,
-                        const char *name, hid_t dapl_id, hid_t dxpl_id, void **req)
+H5VL_async_dataset_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t dapl_id,
+                        hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *dset;
-    H5VL_async_t *o = (H5VL_async_t *)obj;
+    H5VL_async_t   *dset;
+    H5VL_async_t   *o     = (H5VL_async_t *)obj;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -17652,7 +18052,6 @@ H5VL_async_dataset_open(void *obj, const H5VL_loc_params_t *loc_params,
     return (void *)dset;
 } /* end H5VL_async_dataset_open() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_dataset_read
  *
@@ -17664,24 +18063,24 @@ H5VL_async_dataset_open(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_dataset_read(void *dset, hid_t mem_type_id, hid_t mem_space_id,
-                        hid_t file_space_id, hid_t plist_id, void *buf, void **req)
+H5VL_async_dataset_read(void *dset, hid_t mem_type_id, hid_t mem_space_id, hid_t file_space_id,
+                        hid_t plist_id, void *buf, void **req)
 {
     H5VL_async_t *o = (H5VL_async_t *)dset;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL DATASET Read\n");
 #endif
 
-    if ((ret_value = async_dataset_read(async_instance_g, o, mem_type_id, mem_space_id, file_space_id, plist_id, buf, req)) < 0 ) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_dataset_read\n");
+    if ((ret_value = async_dataset_read(async_instance_g, o, mem_type_id, mem_space_id, file_space_id,
+                                        plist_id, buf, req)) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_dataset_read\n");
     }
 
     return ret_value;
 } /* end H5VL_async_dataset_read() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_dataset_write
  *
@@ -17693,24 +18092,24 @@ H5VL_async_dataset_read(void *dset, hid_t mem_type_id, hid_t mem_space_id,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_dataset_write(void *dset, hid_t mem_type_id, hid_t mem_space_id,
-                         hid_t file_space_id, hid_t plist_id, const void *buf, void **req)
+H5VL_async_dataset_write(void *dset, hid_t mem_type_id, hid_t mem_space_id, hid_t file_space_id,
+                         hid_t plist_id, const void *buf, void **req)
 {
     H5VL_async_t *o = (H5VL_async_t *)dset;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL DATASET Write\n");
 #endif
 
-    if ((ret_value = async_dataset_write(async_instance_g, o, mem_type_id, mem_space_id, file_space_id, plist_id, buf, req)) < 0 ) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_dataset_write\n");
+    if ((ret_value = async_dataset_write(async_instance_g, o, mem_type_id, mem_space_id, file_space_id,
+                                         plist_id, buf, req)) < 0) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_dataset_write\n");
     }
 
     return ret_value;
 } /* end H5VL_async_dataset_write() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_dataset_get
  *
@@ -17722,11 +18121,10 @@ H5VL_async_dataset_write(void *dset, hid_t mem_type_id, hid_t mem_space_id,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_dataset_get(void *dset, H5VL_dataset_get_t get_type,
-                       hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_dataset_get(void *dset, H5VL_dataset_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)dset;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)dset;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -17735,13 +18133,12 @@ H5VL_async_dataset_get(void *dset, H5VL_dataset_get_t get_type,
     if (H5VL_DATASET_GET_SPACE == get_type)
         qtype = BLOCKING;
 
-    if ((ret_value = async_dataset_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_dataset_get\n");
+    if ((ret_value = async_dataset_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_dataset_get\n");
 
     return ret_value;
 } /* end H5VL_async_dataset_get() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_dataset_specific
  *
@@ -17753,11 +18150,11 @@ H5VL_async_dataset_get(void *dset, H5VL_dataset_get_t get_type,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_dataset_specific(void *obj, H5VL_dataset_specific_t specific_type,
-                            hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_dataset_specific(void *obj, H5VL_dataset_specific_t specific_type, hid_t dxpl_id, void **req,
+                            va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -17770,13 +18167,13 @@ H5VL_async_dataset_specific(void *obj, H5VL_dataset_specific_t specific_type,
     // refresh destroying the current object
     /* under_vol_id = o->under_vol_id; */
 
-    if ((ret_value = async_dataset_specific(qtype, async_instance_g, o, specific_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_dataset_specific\n");
+    if ((ret_value =
+             async_dataset_specific(qtype, async_instance_g, o, specific_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_dataset_specific\n");
 
     return ret_value;
 } /* end H5VL_async_dataset_specific() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_dataset_optional
  *
@@ -17788,13 +18185,13 @@ H5VL_async_dataset_specific(void *obj, H5VL_dataset_specific_t specific_type,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_dataset_optional(void *obj, H5VL_dataset_optional_t opt_type,
-                            hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_dataset_optional(void *obj, H5VL_dataset_optional_t opt_type, hid_t dxpl_id, void **req,
+                            va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
-    task_list_qtype qtype = ISOLATED;
-    uint64_t time_us = 0;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
+    task_list_qtype qtype   = ISOLATED;
+    uint64_t        time_us = 0;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL DATASET Optional\n");
@@ -17803,20 +18200,20 @@ H5VL_async_dataset_optional(void *obj, H5VL_dataset_optional_t opt_type,
     // For H5Dwait
     if (H5VL_async_dataset_wait_op_g == opt_type)
         return (H5VL_async_dataset_wait(o));
-    else if(opt_type == H5VL_async_dataset_start_op_g)
+    else if (opt_type == H5VL_async_dataset_start_op_g)
         return (H5VL_async_start());
-    else if(opt_type == H5VL_async_dataset_delay_op_g){
+    else if (opt_type == H5VL_async_dataset_delay_op_g) {
         time_us = va_arg(arguments, uint64_t);
         return (H5VL_async_set_delay_time(time_us));
     }
 
-    if ((ret_value = async_dataset_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_dataset_optional\n");
+    if ((ret_value = async_dataset_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) <
+        0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_dataset_optional\n");
 
     return ret_value;
 } /* end H5VL_async_dataset_optional() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_dataset_close
  *
@@ -17830,29 +18227,28 @@ H5VL_async_dataset_optional(void *obj, H5VL_dataset_optional_t opt_type,
 static herr_t
 H5VL_async_dataset_close(void *dset, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *o = (H5VL_async_t *)dset;
-    herr_t ret_value;
-    hbool_t is_term;
+    H5VL_async_t   *o = (H5VL_async_t *)dset;
+    herr_t          ret_value;
+    hbool_t         is_term;
     task_list_qtype qtype = REGULAR;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL DATASET Close\n");
 #endif
 
-    if ((ret_value = H5is_library_terminating(&is_term)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5is_library_terminating\n");
+    if ((ret_value = H5is_library_terminating(&is_term)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5is_library_terminating\n");
 
     /* If the library is shutting down, execute the close synchronously */
     if (is_term)
         qtype = BLOCKING;
 
-    if ((ret_value = async_dataset_close(qtype, async_instance_g, o, dxpl_id, req)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_dataset_close\n");
+    if ((ret_value = async_dataset_close(qtype, async_instance_g, o, dxpl_id, req)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_dataset_close\n");
 
     return ret_value;
 } /* end H5VL_async_dataset_close() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_datatype_commit
  *
@@ -17864,9 +18260,8 @@ H5VL_async_dataset_close(void *dset, hid_t dxpl_id, void **req)
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_datatype_commit(void *obj, const H5VL_loc_params_t *loc_params,
-                           const char *name, hid_t type_id, hid_t lcpl_id, hid_t tcpl_id, hid_t tapl_id,
-                           hid_t dxpl_id, void **req)
+H5VL_async_datatype_commit(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t type_id,
+                           hid_t lcpl_id, hid_t tcpl_id, hid_t tapl_id, hid_t dxpl_id, void **req)
 {
     H5VL_async_t *dt;
     H5VL_async_t *o = (H5VL_async_t *)obj;
@@ -17875,12 +18270,12 @@ H5VL_async_datatype_commit(void *obj, const H5VL_loc_params_t *loc_params,
     printf("------- ASYNC VOL DATATYPE Commit\n");
 #endif
 
-    dt = async_datatype_commit(async_instance_g, o, loc_params, name, type_id, lcpl_id, tcpl_id, tapl_id, dxpl_id, req);
+    dt = async_datatype_commit(async_instance_g, o, loc_params, name, type_id, lcpl_id, tcpl_id, tapl_id,
+                               dxpl_id, req);
 
     return (void *)dt;
 } /* end H5VL_async_datatype_commit() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_datatype_open
  *
@@ -17892,8 +18287,8 @@ H5VL_async_datatype_commit(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_datatype_open(void *obj, const H5VL_loc_params_t *loc_params,
-                         const char *name, hid_t tapl_id, hid_t dxpl_id, void **req)
+H5VL_async_datatype_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t tapl_id,
+                         hid_t dxpl_id, void **req)
 {
     H5VL_async_t *dt;
     H5VL_async_t *o = (H5VL_async_t *)obj;
@@ -17907,7 +18302,6 @@ H5VL_async_datatype_open(void *obj, const H5VL_loc_params_t *loc_params,
     return (void *)dt;
 } /* end H5VL_async_datatype_open() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_datatype_get
  *
@@ -17919,24 +18313,22 @@ H5VL_async_datatype_open(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_datatype_get(void *dt, H5VL_datatype_get_t get_type,
-                        hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_datatype_get(void *dt, H5VL_datatype_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)dt;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)dt;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL DATATYPE Get\n");
 #endif
 
-    if ((ret_value = async_datatype_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_datatype_get\n");
+    if ((ret_value = async_datatype_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_datatype_get\n");
 
     return ret_value;
 } /* end H5VL_async_datatype_get() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_datatype_specific
  *
@@ -17948,24 +18340,24 @@ H5VL_async_datatype_get(void *dt, H5VL_datatype_get_t get_type,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_datatype_specific(void *obj, H5VL_datatype_specific_t specific_type,
-                             hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_datatype_specific(void *obj, H5VL_datatype_specific_t specific_type, hid_t dxpl_id, void **req,
+                             va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL DATATYPE Specific\n");
 #endif
 
-    if ((ret_value = async_datatype_specific(qtype, async_instance_g, o, specific_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_datatype_specific\n");
+    if ((ret_value =
+             async_datatype_specific(qtype, async_instance_g, o, specific_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_datatype_specific\n");
 
     return ret_value;
 } /* end H5VL_async_datatype_specific() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_datatype_optional
  *
@@ -17977,24 +18369,24 @@ H5VL_async_datatype_specific(void *obj, H5VL_datatype_specific_t specific_type,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_datatype_optional(void *obj, H5VL_datatype_optional_t opt_type,
-                             hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_datatype_optional(void *obj, H5VL_datatype_optional_t opt_type, hid_t dxpl_id, void **req,
+                             va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL DATATYPE Optional\n");
 #endif
 
-    if ((ret_value = async_datatype_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_datatype_optional\n");
+    if ((ret_value = async_datatype_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) <
+        0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_datatype_optional\n");
 
     return ret_value;
 } /* end H5VL_async_datatype_optional() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_datatype_close
  *
@@ -18008,9 +18400,9 @@ H5VL_async_datatype_optional(void *obj, H5VL_datatype_optional_t opt_type,
 static herr_t
 H5VL_async_datatype_close(void *dt, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *o = (H5VL_async_t *)dt;
-    herr_t ret_value;
-    hbool_t is_term;
+    H5VL_async_t   *o = (H5VL_async_t *)dt;
+    herr_t          ret_value;
+    hbool_t         is_term;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -18019,20 +18411,19 @@ H5VL_async_datatype_close(void *dt, hid_t dxpl_id, void **req)
 
     /* assert(o->under_object); */
 
-    if ((ret_value = H5is_library_terminating(&is_term)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5is_library_terminating\n");
+    if ((ret_value = H5is_library_terminating(&is_term)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5is_library_terminating\n");
 
     /* If the library is shutting down, execute the close synchronously */
     if (is_term)
         qtype = BLOCKING;
 
-    if ((ret_value = async_datatype_close(qtype, async_instance_g, o, dxpl_id, req)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_datatype_close\n");
+    if ((ret_value = async_datatype_close(qtype, async_instance_g, o, dxpl_id, req)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_datatype_close\n");
 
     return ret_value;
 } /* end H5VL_async_datatype_close() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_file_create
  *
@@ -18044,12 +18435,12 @@ H5VL_async_datatype_close(void *dt, hid_t dxpl_id, void **req)
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_file_create(const char *name, unsigned flags, hid_t fcpl_id,
-                       hid_t fapl_id, hid_t dxpl_id, void **req)
+H5VL_async_file_create(const char *name, unsigned flags, hid_t fcpl_id, hid_t fapl_id, hid_t dxpl_id,
+                       void **req)
 {
     H5VL_async_info_t *info;
-    H5VL_async_t *file;
-    hid_t under_fapl_id;
+    H5VL_async_t      *file;
+    hid_t              under_fapl_id;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL FILE Create\n");
@@ -18062,37 +18453,37 @@ H5VL_async_file_create(const char *name, unsigned flags, hid_t fcpl_id,
  * and the FAPL indicates using the MPI-IO VFD to access the file.
  */
 #ifdef MPI_VERSION
-{
-    unsigned cap_flags = 0;
+    {
+        unsigned cap_flags = 0;
 
-    /* Query the capability flags for the underlying VOL connector */
-    if (H5VLintrospect_get_cap_flags(info->under_vol_info, info->under_vol_id, &cap_flags) < 0)
-        return NULL;
-
-    /* Querying for the VFD is only meaninful when using the native VOL connector */
-    if ((cap_flags & H5VL_CAP_FLAG_NATIVE_FILES) > 0) {
-        hid_t vfd_id;       /* VFD for file */
-
-        /* Retrieve the ID for the VFD */
-        if ((vfd_id = H5Pget_driver(fapl_id)) < 0)
+        /* Query the capability flags for the underlying VOL connector */
+        if (H5VLintrospect_get_cap_flags(info->under_vol_info, info->under_vol_id, &cap_flags) < 0)
             return NULL;
 
-        /* Check for MPI-IO VFD */
-        if (H5FD_MPIO == vfd_id) {
-            int mpi_thread_lvl = -1;
+        /* Querying for the VFD is only meaninful when using the native VOL connector */
+        if ((cap_flags & H5VL_CAP_FLAG_NATIVE_FILES) > 0) {
+            hid_t vfd_id; /* VFD for file */
 
-            /* Check for MPI thread level */
-            if (MPI_SUCCESS != MPI_Query_thread(&mpi_thread_lvl))
+            /* Retrieve the ID for the VFD */
+            if ((vfd_id = H5Pget_driver(fapl_id)) < 0)
                 return NULL;
 
-            /* We require MPI_THREAD_MULTIPLE to operate correctly */
-            if (MPI_THREAD_MULTIPLE != mpi_thread_lvl) {
-                fprintf(stderr, "[ASYNC VOL ERROR] MPI is not initialized with MPI_THREAD_MULTIPLE!\n");
-                return NULL;
-            }
-        } /* end if */
-    } /* end if */
-}
+            /* Check for MPI-IO VFD */
+            if (H5FD_MPIO == vfd_id) {
+                int mpi_thread_lvl = -1;
+
+                /* Check for MPI thread level */
+                if (MPI_SUCCESS != MPI_Query_thread(&mpi_thread_lvl))
+                    return NULL;
+
+                /* We require MPI_THREAD_MULTIPLE to operate correctly */
+                if (MPI_THREAD_MULTIPLE != mpi_thread_lvl) {
+                    fprintf(stderr, "[ASYNC VOL ERROR] MPI is not initialized with MPI_THREAD_MULTIPLE!\n");
+                    return NULL;
+                }
+            } /* end if */
+        }     /* end if */
+    }
 #endif /* MPI_VERSION */
 
     /* Copy the FAPL */
@@ -18113,7 +18504,6 @@ H5VL_async_file_create(const char *name, unsigned flags, hid_t fcpl_id,
     return (void *)file;
 } /* end H5VL_async_file_create() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_file_open
  *
@@ -18125,13 +18515,12 @@ H5VL_async_file_create(const char *name, unsigned flags, hid_t fcpl_id,
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_file_open(const char *name, unsigned flags, hid_t fapl_id,
-                     hid_t dxpl_id, void **req)
+H5VL_async_file_open(const char *name, unsigned flags, hid_t fapl_id, hid_t dxpl_id, void **req)
 {
     H5VL_async_info_t *info;
-    H5VL_async_t *file;
-    hid_t under_fapl_id;
-    task_list_qtype qtype = REGULAR;
+    H5VL_async_t      *file;
+    hid_t              under_fapl_id;
+    task_list_qtype    qtype = REGULAR;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL FILE Open\n");
@@ -18144,35 +18533,35 @@ H5VL_async_file_open(const char *name, unsigned flags, hid_t fapl_id,
  * and the FAPL indicates using the MPI-IO VFD to access the file.
  */
 #ifdef MPI_VERSION
-{
-    unsigned cap_flags = 0;
+    {
+        unsigned cap_flags = 0;
 
-    /* Query the capability flags for the underlying VOL connector */
-    if (H5VLintrospect_get_cap_flags(info->under_vol_info, info->under_vol_id, &cap_flags) < 0)
-        return NULL;
-
-    /* Querying for the VFD is only meaninful when using the native VOL connector */
-    if ((cap_flags & H5VL_CAP_FLAG_NATIVE_FILES) > 0) {
-        hid_t vfd_id;       /* VFD for file */
-
-        /* Retrieve the ID for the VFD */
-        if ((vfd_id = H5Pget_driver(fapl_id)) < 0)
+        /* Query the capability flags for the underlying VOL connector */
+        if (H5VLintrospect_get_cap_flags(info->under_vol_info, info->under_vol_id, &cap_flags) < 0)
             return NULL;
 
-        /* Check for MPI-IO VFD */
-        if (H5FD_MPIO == vfd_id) {
-            int mpi_thread_lvl = -1;
+        /* Querying for the VFD is only meaninful when using the native VOL connector */
+        if ((cap_flags & H5VL_CAP_FLAG_NATIVE_FILES) > 0) {
+            hid_t vfd_id; /* VFD for file */
 
-            /* Check for MPI thread level */
-            if (MPI_SUCCESS != MPI_Query_thread(&mpi_thread_lvl))
+            /* Retrieve the ID for the VFD */
+            if ((vfd_id = H5Pget_driver(fapl_id)) < 0)
                 return NULL;
 
-            /* We require MPI_THREAD_MULTIPLE to operate correctly */
-            if (MPI_THREAD_MULTIPLE != mpi_thread_lvl)
-                return NULL;
-        } /* end if */
-    } /* end if */
-}
+            /* Check for MPI-IO VFD */
+            if (H5FD_MPIO == vfd_id) {
+                int mpi_thread_lvl = -1;
+
+                /* Check for MPI thread level */
+                if (MPI_SUCCESS != MPI_Query_thread(&mpi_thread_lvl))
+                    return NULL;
+
+                /* We require MPI_THREAD_MULTIPLE to operate correctly */
+                if (MPI_THREAD_MULTIPLE != mpi_thread_lvl)
+                    return NULL;
+            } /* end if */
+        }     /* end if */
+    }
 #endif /* MPI_VERSION */
 
     /* Copy the FAPL */
@@ -18193,7 +18582,6 @@ H5VL_async_file_open(const char *name, unsigned flags, hid_t fapl_id,
     return (void *)file;
 } /* end H5VL_async_file_open() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_file_get
  *
@@ -18205,24 +18593,22 @@ H5VL_async_file_open(const char *name, unsigned flags, hid_t fapl_id,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_file_get(void *file, H5VL_file_get_t get_type, hid_t dxpl_id,
-                    void **req, va_list arguments)
+H5VL_async_file_get(void *file, H5VL_file_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)file;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)file;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL FILE Get\n");
 #endif
 
-    if ((ret_value = async_file_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_file_get\n");
+    if ((ret_value = async_file_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_file_get\n");
 
     return ret_value;
 } /* end H5VL_async_file_get() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_file_specific
  *
@@ -18234,12 +18620,12 @@ H5VL_async_file_get(void *file, H5VL_file_get_t get_type, hid_t dxpl_id,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_file_specific(void *file, H5VL_file_specific_t specific_type,
-                         hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_file_specific(void *file, H5VL_file_specific_t specific_type, hid_t dxpl_id, void **req,
+                         va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)file;
-    hid_t under_vol_id;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)file;
+    hid_t           under_vol_id;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -18247,35 +18633,36 @@ H5VL_async_file_specific(void *file, H5VL_file_specific_t specific_type,
 #endif
 
     /* Return error if file object not open / created */
-    if(o && !o->is_obj_valid) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_file_specific, invalid object\n");
-        return(-1);
+    if (o && !o->is_obj_valid) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_file_specific, invalid object\n");
+        return (-1);
     }
 
     /* Unpack arguments to get at the child file pointer when mounting a file */
-    if(specific_type == H5VL_FILE_MOUNT) {
-        H5I_type_t loc_type;
-        const char *name;
+    if (specific_type == H5VL_FILE_MOUNT) {
+        H5I_type_t    loc_type;
+        const char   *name;
         H5VL_async_t *child_file;
-        hid_t plist_id;
+        hid_t         plist_id;
 
         /* Retrieve parameters for 'mount' operation, so we can unwrap the child file */
-        loc_type = (H5I_type_t)va_arg(arguments, int); /* enum work-around */
-        name = va_arg(arguments, const char *);
+        loc_type   = (H5I_type_t)va_arg(arguments, int); /* enum work-around */
+        name       = va_arg(arguments, const char *);
         child_file = (H5VL_async_t *)va_arg(arguments, void *);
-        plist_id = va_arg(arguments, hid_t);
+        plist_id   = va_arg(arguments, hid_t);
 
         /* Keep the correct underlying VOL ID for possible async request token */
         under_vol_id = o->under_vol_id;
 
         /* Re-issue 'file specific' call, using the unwrapped pieces */
-        ret_value = H5VLfile_specific_vararg(o->under_object, under_vol_id, specific_type, dxpl_id, req, (int)loc_type, name, child_file->under_object, plist_id);
+        ret_value = H5VLfile_specific_vararg(o->under_object, under_vol_id, specific_type, dxpl_id, req,
+                                             (int)loc_type, name, child_file->under_object, plist_id);
     } /* end if */
-    else if(specific_type == H5VL_FILE_IS_ACCESSIBLE || specific_type == H5VL_FILE_DELETE) {
+    else if (specific_type == H5VL_FILE_IS_ACCESSIBLE || specific_type == H5VL_FILE_DELETE) {
         H5VL_async_info_t *info;
-        hid_t fapl_id, under_fapl_id;
-        const char *name;
-        htri_t *ret;
+        hid_t              fapl_id, under_fapl_id;
+        const char        *name;
+        htri_t            *ret;
 
         /* Get the arguments for the 'is accessible' check */
         fapl_id = va_arg(arguments, hid_t);
@@ -18298,7 +18685,8 @@ H5VL_async_file_specific(void *file, H5VL_file_specific_t specific_type,
         under_vol_id = info->under_vol_id;
 
         /* Re-issue 'file specific' call */
-        ret_value = H5VLfile_specific_vararg(NULL, under_vol_id, specific_type, dxpl_id, req, under_fapl_id, name, ret);
+        ret_value = H5VLfile_specific_vararg(NULL, under_vol_id, specific_type, dxpl_id, req, under_fapl_id,
+                                             name, ret);
 
         /* Close underlying FAPL */
         H5Pclose(under_fapl_id);
@@ -18310,33 +18698,33 @@ H5VL_async_file_specific(void *file, H5VL_file_specific_t specific_type,
         va_list my_arguments;
 
         /* Make a copy of the argument list for later, if reopening */
-        if(specific_type == H5VL_FILE_REOPEN)
+        if (specific_type == H5VL_FILE_REOPEN)
             va_copy(my_arguments, arguments);
 
         /* Keep the correct underlying VOL ID for possible async request token */
         under_vol_id = o->under_vol_id;
 
-        if ((ret_value = async_file_specific(qtype, async_instance_g, o, specific_type, dxpl_id, req, arguments)) < 0 )
-            fprintf(stderr,"  [ASYNC VOL ERROR] with async_file_specific\n");
+        if ((ret_value =
+                 async_file_specific(qtype, async_instance_g, o, specific_type, dxpl_id, req, arguments)) < 0)
+            fprintf(stderr, "  [ASYNC VOL ERROR] with async_file_specific\n");
 
         /* Wrap file struct pointer, if we reopened one */
-        if(specific_type == H5VL_FILE_REOPEN) {
-            if(ret_value >= 0) {
-                void      **ret = va_arg(my_arguments, void **);
+        if (specific_type == H5VL_FILE_REOPEN) {
+            if (ret_value >= 0) {
+                void **ret = va_arg(my_arguments, void **);
 
-                if(ret && *ret)
+                if (ret && *ret)
                     *ret = H5VL_async_new_obj(*ret, o->under_vol_id);
             } /* end if */
 
             /* Finish use of copied vararg list */
             va_end(my_arguments);
         } /* end if */
-    } /* end else */
+    }     /* end else */
 
     return ret_value;
 } /* end H5VL_async_file_specific() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_file_optional
  *
@@ -18348,35 +18736,34 @@ H5VL_async_file_specific(void *file, H5VL_file_specific_t specific_type,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_file_optional(void *file, H5VL_file_optional_t opt_type,
-                         hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_file_optional(void *file, H5VL_file_optional_t opt_type, hid_t dxpl_id, void **req,
+                         va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)file;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)file;
+    herr_t          ret_value;
     task_list_qtype qtype = REGULAR;
-    uint64_t time_us;
+    uint64_t        time_us;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL File Optional\n");
 #endif
 
     // For H5Fwait
-    if(opt_type == H5VL_async_file_wait_op_g)
+    if (opt_type == H5VL_async_file_wait_op_g)
         return (H5VL_async_file_wait(o));
-    else if(opt_type == H5VL_async_file_start_op_g)
+    else if (opt_type == H5VL_async_file_start_op_g)
         return (H5VL_async_start());
-    else if(opt_type == H5VL_async_file_delay_op_g){
+    else if (opt_type == H5VL_async_file_delay_op_g) {
         time_us = va_arg(arguments, uint64_t);
         return (H5VL_async_set_delay_time(time_us));
     }
 
-    if ((ret_value = async_file_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_file_optional\n");
+    if ((ret_value = async_file_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_file_optional\n");
 
     return ret_value;
 } /* end H5VL_async_file_optional() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_file_close
  *
@@ -18390,28 +18777,27 @@ H5VL_async_file_optional(void *file, H5VL_file_optional_t opt_type,
 static herr_t
 H5VL_async_file_close(void *file, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *o = (H5VL_async_t *)file;
-    herr_t ret_value;
-    hbool_t is_term;
+    H5VL_async_t   *o = (H5VL_async_t *)file;
+    herr_t          ret_value;
+    hbool_t         is_term;
     task_list_qtype qtype = REGULAR;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL FILE Close\n");
 #endif
-    if ((ret_value = H5is_library_terminating(&is_term)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5is_library_terminating\n");
+    if ((ret_value = H5is_library_terminating(&is_term)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5is_library_terminating\n");
 
     /* If the library is shutting down, execute the close synchronously */
     if (is_term)
         qtype = BLOCKING;
 
-    if ((ret_value = async_file_close(qtype, async_instance_g, o, dxpl_id, req)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_file_close\n");
+    if ((ret_value = async_file_close(qtype, async_instance_g, o, dxpl_id, req)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_file_close\n");
 
     return ret_value;
 } /* end H5VL_async_file_close() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_group_create
  *
@@ -18423,9 +18809,8 @@ H5VL_async_file_close(void *file, hid_t dxpl_id, void **req)
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_group_create(void *obj, const H5VL_loc_params_t *loc_params,
-                        const char *name, hid_t lcpl_id, hid_t gcpl_id, hid_t gapl_id,
-                        hid_t dxpl_id, void **req)
+H5VL_async_group_create(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t lcpl_id,
+                        hid_t gcpl_id, hid_t gapl_id, hid_t dxpl_id, void **req)
 {
     H5VL_async_t *group;
     H5VL_async_t *o = (H5VL_async_t *)obj;
@@ -18434,12 +18819,12 @@ H5VL_async_group_create(void *obj, const H5VL_loc_params_t *loc_params,
     printf("------- ASYNC VOL GROUP Create\n");
 #endif
 
-    group = async_group_create(async_instance_g, o, loc_params, name, lcpl_id, gcpl_id,  gapl_id, dxpl_id, req);
+    group =
+        async_group_create(async_instance_g, o, loc_params, name, lcpl_id, gcpl_id, gapl_id, dxpl_id, req);
 
     return (void *)group;
 } /* end H5VL_async_group_create() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_group_open
  *
@@ -18451,8 +18836,8 @@ H5VL_async_group_create(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_group_open(void *obj, const H5VL_loc_params_t *loc_params,
-                      const char *name, hid_t gapl_id, hid_t dxpl_id, void **req)
+H5VL_async_group_open(void *obj, const H5VL_loc_params_t *loc_params, const char *name, hid_t gapl_id,
+                      hid_t dxpl_id, void **req)
 {
     H5VL_async_t *group;
     H5VL_async_t *o = (H5VL_async_t *)obj;
@@ -18466,7 +18851,6 @@ H5VL_async_group_open(void *obj, const H5VL_loc_params_t *loc_params,
     return (void *)group;
 } /* end H5VL_async_group_open() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_group_get
  *
@@ -18478,11 +18862,10 @@ H5VL_async_group_open(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_group_get(void *obj, H5VL_group_get_t get_type, hid_t dxpl_id,
-                     void **req, va_list arguments)
+H5VL_async_group_get(void *obj, H5VL_group_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -18491,13 +18874,12 @@ H5VL_async_group_get(void *obj, H5VL_group_get_t get_type, hid_t dxpl_id,
     if (H5VL_GROUP_GET_INFO == get_type)
         qtype = BLOCKING;
 
-    if ((ret_value = async_group_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_group_get\n");
+    if ((ret_value = async_group_get(qtype, async_instance_g, o, get_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_group_get\n");
 
     return ret_value;
 } /* end H5VL_async_group_get() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_group_specific
  *
@@ -18509,24 +18891,24 @@ H5VL_async_group_get(void *obj, H5VL_group_get_t get_type, hid_t dxpl_id,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_group_specific(void *obj, H5VL_group_specific_t specific_type,
-                          hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_group_specific(void *obj, H5VL_group_specific_t specific_type, hid_t dxpl_id, void **req,
+                          va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL GROUP Specific\n");
 #endif
 
-    if ((ret_value = async_group_specific(qtype, async_instance_g, o, specific_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_group_specific\n");
+    if ((ret_value =
+             async_group_specific(qtype, async_instance_g, o, specific_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_group_specific\n");
 
     return ret_value;
 } /* end H5VL_async_group_specific() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_group_optional
  *
@@ -18538,24 +18920,23 @@ H5VL_async_group_specific(void *obj, H5VL_group_specific_t specific_type,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_group_optional(void *obj, H5VL_group_optional_t opt_type,
-                          hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_group_optional(void *obj, H5VL_group_optional_t opt_type, hid_t dxpl_id, void **req,
+                          va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL GROUP Optional\n");
 #endif
 
-    if ((ret_value = async_group_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_group_optional\n");
+    if ((ret_value = async_group_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_group_optional\n");
 
     return ret_value;
 } /* end H5VL_async_group_optional() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_group_close
  *
@@ -18569,23 +18950,23 @@ H5VL_async_group_optional(void *obj, H5VL_group_optional_t opt_type,
 static herr_t
 H5VL_async_group_close(void *grp, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *o = (H5VL_async_t *)grp;
-    herr_t ret_value;
-    hbool_t is_term;
+    H5VL_async_t   *o = (H5VL_async_t *)grp;
+    herr_t          ret_value;
+    hbool_t         is_term;
     task_list_qtype qtype = REGULAR;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL H5Gclose\n");
 #endif
-    if ((ret_value = H5is_library_terminating(&is_term)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with H5is_library_terminating\n");
+    if ((ret_value = H5is_library_terminating(&is_term)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with H5is_library_terminating\n");
 
     /* If the library is shutting down, execute the close synchronously */
     if (is_term)
         qtype = BLOCKING;
 
-    if ((ret_value = async_group_close(qtype, async_instance_g, o, dxpl_id, req)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_group_close\n");
+    if ((ret_value = async_group_close(qtype, async_instance_g, o, dxpl_id, req)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_group_close\n");
 
     return ret_value;
 } /* end H5VL_async_group_close() */
@@ -18601,13 +18982,12 @@ H5VL_async_group_close(void *grp, hid_t dxpl_id, void **req)
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_link_create(H5VL_link_create_type_t create_type, void *obj,
-                       const H5VL_loc_params_t *loc_params, hid_t lcpl_id, hid_t lapl_id,
-                       hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_link_create(H5VL_link_create_type_t create_type, void *obj, const H5VL_loc_params_t *loc_params,
+                       hid_t lcpl_id, hid_t lapl_id, hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    hid_t under_vol_id = -1;
-    herr_t ret_value;
+    H5VL_async_t   *o            = (H5VL_async_t *)obj;
+    hid_t           under_vol_id = -1;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -18615,28 +18995,28 @@ H5VL_async_link_create(H5VL_link_create_type_t create_type, void *obj,
 #endif
 
     /* Return error if object not open / created */
-    if(req == NULL && loc_params && loc_params->obj_type != H5I_BADID && o && !o->is_obj_valid){
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_file_specific, invalid object\n");
-        return(-1);
+    if (req == NULL && loc_params && loc_params->obj_type != H5I_BADID && o && !o->is_obj_valid) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_file_specific, invalid object\n");
+        return (-1);
     }
 
     /* Try to retrieve the "under" VOL id */
-    if(o)
+    if (o)
         under_vol_id = o->under_vol_id;
 
     /* Fix up the link target object for hard link creation */
-    if(H5VL_LINK_CREATE_HARD == create_type) {
-        void         *cur_obj;
+    if (H5VL_LINK_CREATE_HARD == create_type) {
+        void              *cur_obj;
         H5VL_loc_params_t *cur_params;
 
         /* Retrieve the object & loc params for the link target */
-        cur_obj = va_arg(arguments, void *);
+        cur_obj    = va_arg(arguments, void *);
         cur_params = va_arg(arguments, H5VL_loc_params_t *);
 
         /* If it's a non-NULL pointer, find the 'under object' and re-set the property */
-        if(cur_obj) {
+        if (cur_obj) {
             /* Check if we still need the "under" VOL ID */
-            if(under_vol_id < 0)
+            if (under_vol_id < 0)
                 under_vol_id = ((H5VL_async_t *)cur_obj)->under_vol_id;
 
             /* Set the object for the link target */
@@ -18647,15 +19027,16 @@ H5VL_async_link_create(H5VL_link_create_type_t create_type, void *obj,
             H5VL_async_object_wait(o);
 
         /* Re-issue 'link create' call, using the unwrapped pieces */
-        ret_value = H5VLlink_create_vararg(create_type, (o ? o->under_object : NULL), loc_params, under_vol_id, lcpl_id, lapl_id, dxpl_id, req, cur_obj, cur_params);
+        ret_value = H5VLlink_create_vararg(create_type, (o ? o->under_object : NULL), loc_params,
+                                           under_vol_id, lcpl_id, lapl_id, dxpl_id, req, cur_obj, cur_params);
     } /* end if */
     else
-        ret_value = async_link_create(qtype, async_instance_g, create_type, o, loc_params, lcpl_id, lapl_id, dxpl_id, req, arguments);
+        ret_value = async_link_create(qtype, async_instance_g, create_type, o, loc_params, lcpl_id, lapl_id,
+                                      dxpl_id, req, arguments);
 
     return ret_value;
 } /* end H5VL_async_link_create() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_link_copy
  *
@@ -18672,42 +19053,42 @@ H5VL_async_link_create(H5VL_link_create_type_t create_type, void *obj,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_link_copy(void *src_obj, const H5VL_loc_params_t *loc_params1,
-                     void *dst_obj, const H5VL_loc_params_t *loc_params2, hid_t lcpl_id,
-                     hid_t lapl_id, hid_t dxpl_id, void **req)
+H5VL_async_link_copy(void *src_obj, const H5VL_loc_params_t *loc_params1, void *dst_obj,
+                     const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id, hid_t dxpl_id,
+                     void **req)
 {
-    H5VL_async_t *o_src = (H5VL_async_t *)src_obj;
-    H5VL_async_t *o_dst = (H5VL_async_t *)dst_obj;
-    hid_t under_vol_id = -1;
-    herr_t ret_value;
+    H5VL_async_t *o_src        = (H5VL_async_t *)src_obj;
+    H5VL_async_t *o_dst        = (H5VL_async_t *)dst_obj;
+    hid_t         under_vol_id = -1;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL LINK Copy\n");
 #endif
 
     /* Return error if objects not open / created */
-    if(o_src && !o_src->is_obj_valid) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with %s, invalid o_src\n", __func__);
-        return(-1);
+    if (o_src && !o_src->is_obj_valid) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with %s, invalid o_src\n", __func__);
+        return (-1);
     }
-    if(o_dst && !o_dst->is_obj_valid){
-        fprintf(stderr,"  [ASYNC VOL ERROR] with %s, invalid o_dst\n", __func__);
-        return(-1);
+    if (o_dst && !o_dst->is_obj_valid) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with %s, invalid o_dst\n", __func__);
+        return (-1);
     }
 
     /* Retrieve the "under" VOL id */
-    if(o_src)
+    if (o_src)
         under_vol_id = o_src->under_vol_id;
-    else if(o_dst)
+    else if (o_dst)
         under_vol_id = o_dst->under_vol_id;
     assert(under_vol_id > 0);
 
-    ret_value = async_link_copy(async_instance_g, o_src, loc_params1, o_dst, loc_params2, lcpl_id, lapl_id, dxpl_id, req);
+    ret_value = async_link_copy(async_instance_g, o_src, loc_params1, o_dst, loc_params2, lcpl_id, lapl_id,
+                                dxpl_id, req);
 
     return ret_value;
 } /* end H5VL_async_link_copy() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_link_move
  *
@@ -18724,42 +19105,42 @@ H5VL_async_link_copy(void *src_obj, const H5VL_loc_params_t *loc_params1,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_link_move(void *src_obj, const H5VL_loc_params_t *loc_params1,
-                     void *dst_obj, const H5VL_loc_params_t *loc_params2, hid_t lcpl_id,
-                     hid_t lapl_id, hid_t dxpl_id, void **req)
+H5VL_async_link_move(void *src_obj, const H5VL_loc_params_t *loc_params1, void *dst_obj,
+                     const H5VL_loc_params_t *loc_params2, hid_t lcpl_id, hid_t lapl_id, hid_t dxpl_id,
+                     void **req)
 {
-    H5VL_async_t *o_src = (H5VL_async_t *)src_obj;
-    H5VL_async_t *o_dst = (H5VL_async_t *)dst_obj;
-    hid_t under_vol_id = -1;
-    herr_t ret_value;
+    H5VL_async_t *o_src        = (H5VL_async_t *)src_obj;
+    H5VL_async_t *o_dst        = (H5VL_async_t *)dst_obj;
+    hid_t         under_vol_id = -1;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL LINK Move\n");
 #endif
 
     /* Return error if objects not open / created */
-    if(o_src && !o_src->is_obj_valid) {
-        fprintf(stderr,"  [ASYNC VOL ERROR] with %s, invalid o_src\n", __func__);
-        return(-1);
+    if (o_src && !o_src->is_obj_valid) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with %s, invalid o_src\n", __func__);
+        return (-1);
     }
-    if(o_dst && !o_dst->is_obj_valid){
-        fprintf(stderr,"  [ASYNC VOL ERROR] with %s, invalid o_dst\n", __func__);
-        return(-1);
+    if (o_dst && !o_dst->is_obj_valid) {
+        fprintf(stderr, "  [ASYNC VOL ERROR] with %s, invalid o_dst\n", __func__);
+        return (-1);
     }
 
     /* Retrieve the "under" VOL id */
-    if(o_src)
+    if (o_src)
         under_vol_id = o_src->under_vol_id;
-    else if(o_dst)
+    else if (o_dst)
         under_vol_id = o_dst->under_vol_id;
     assert(under_vol_id > 0);
 
-    ret_value = async_link_move(async_instance_g, o_src, loc_params1, o_dst, loc_params2, lcpl_id, lapl_id, dxpl_id, req);
+    ret_value = async_link_move(async_instance_g, o_src, loc_params1, o_dst, loc_params2, lcpl_id, lapl_id,
+                                dxpl_id, req);
 
     return ret_value;
 } /* end H5VL_async_link_move() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_link_get
  *
@@ -18771,11 +19152,11 @@ H5VL_async_link_move(void *src_obj, const H5VL_loc_params_t *loc_params1,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_link_get(void *obj, const H5VL_loc_params_t *loc_params,
-                    H5VL_link_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_link_get(void *obj, const H5VL_loc_params_t *loc_params, H5VL_link_get_t get_type, hid_t dxpl_id,
+                    void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -18787,7 +19168,6 @@ H5VL_async_link_get(void *obj, const H5VL_loc_params_t *loc_params,
     return ret_value;
 } /* end H5VL_async_link_get() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_link_specific
  *
@@ -18799,23 +19179,23 @@ H5VL_async_link_get(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_link_specific(void *obj, const H5VL_loc_params_t *loc_params,
-                         H5VL_link_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_link_specific(void *obj, const H5VL_loc_params_t *loc_params, H5VL_link_specific_t specific_type,
+                         hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL LINK Specific\n");
 #endif
 
-    ret_value = async_link_specific(qtype, async_instance_g, o, loc_params, specific_type, dxpl_id, req, arguments);
+    ret_value =
+        async_link_specific(qtype, async_instance_g, o, loc_params, specific_type, dxpl_id, req, arguments);
 
     return ret_value;
 } /* end H5VL_async_link_specific() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_link_optional
  *
@@ -18827,11 +19207,11 @@ H5VL_async_link_specific(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_link_optional(void *obj, H5VL_link_optional_t opt_type,
-                         hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_link_optional(void *obj, H5VL_link_optional_t opt_type, hid_t dxpl_id, void **req,
+                         va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -18843,7 +19223,6 @@ H5VL_async_link_optional(void *obj, H5VL_link_optional_t opt_type,
     return ret_value;
 } /* end H5VL_async_link_optional() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_object_open
  *
@@ -18855,11 +19234,11 @@ H5VL_async_link_optional(void *obj, H5VL_link_optional_t opt_type,
  *-------------------------------------------------------------------------
  */
 static void *
-H5VL_async_object_open(void *obj, const H5VL_loc_params_t *loc_params,
-                       H5I_type_t *opened_type, hid_t dxpl_id, void **req)
+H5VL_async_object_open(void *obj, const H5VL_loc_params_t *loc_params, H5I_type_t *opened_type, hid_t dxpl_id,
+                       void **req)
 {
-    H5VL_async_t *new_obj;
-    H5VL_async_t *o = (H5VL_async_t *)obj;
+    H5VL_async_t   *new_obj;
+    H5VL_async_t   *o     = (H5VL_async_t *)obj;
     task_list_qtype qtype = BLOCKING;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -18871,7 +19250,6 @@ H5VL_async_object_open(void *obj, const H5VL_loc_params_t *loc_params,
     return (void *)new_obj;
 } /* end H5VL_async_object_open() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_object_copy
  *
@@ -18883,27 +19261,26 @@ H5VL_async_object_open(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_object_copy(void *src_obj, const H5VL_loc_params_t *src_loc_params,
-                       const char *src_name, void *dst_obj, const H5VL_loc_params_t *dst_loc_params,
-                       const char *dst_name, hid_t ocpypl_id, hid_t lcpl_id, hid_t dxpl_id,
-                       void **req)
+H5VL_async_object_copy(void *src_obj, const H5VL_loc_params_t *src_loc_params, const char *src_name,
+                       void *dst_obj, const H5VL_loc_params_t *dst_loc_params, const char *dst_name,
+                       hid_t ocpypl_id, hid_t lcpl_id, hid_t dxpl_id, void **req)
 {
-    H5VL_async_t *o_src = (H5VL_async_t *)src_obj;
-    H5VL_async_t *o_dst = (H5VL_async_t *)dst_obj;
-    herr_t ret_value;
+    H5VL_async_t   *o_src = (H5VL_async_t *)src_obj;
+    H5VL_async_t   *o_dst = (H5VL_async_t *)dst_obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL OBJECT Copy\n");
 #endif
 
-    if ((ret_value = async_object_copy(qtype, async_instance_g, o_src, src_loc_params, src_name, o_dst, dst_loc_params, dst_name, ocpypl_id, lcpl_id, dxpl_id, req)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_object_copy\n");
+    if ((ret_value = async_object_copy(qtype, async_instance_g, o_src, src_loc_params, src_name, o_dst,
+                                       dst_loc_params, dst_name, ocpypl_id, lcpl_id, dxpl_id, req)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_object_copy\n");
 
     return ret_value;
 } /* end H5VL_async_object_copy() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_object_get
  *
@@ -18915,23 +19292,24 @@ H5VL_async_object_copy(void *src_obj, const H5VL_loc_params_t *src_loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_object_get(void *obj, const H5VL_loc_params_t *loc_params, H5VL_object_get_t get_type, hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_object_get(void *obj, const H5VL_loc_params_t *loc_params, H5VL_object_get_t get_type,
+                      hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL OBJECT Get\n");
 #endif
 
-    if ((ret_value = async_object_get(qtype, async_instance_g, o, loc_params, get_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_object_get\n");
+    if ((ret_value =
+             async_object_get(qtype, async_instance_g, o, loc_params, get_type, dxpl_id, req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_object_get\n");
 
     return ret_value;
 } /* end H5VL_async_object_get() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_object_specific
  *
@@ -18944,11 +19322,10 @@ H5VL_async_object_get(void *obj, const H5VL_loc_params_t *loc_params, H5VL_objec
  */
 static herr_t
 H5VL_async_object_specific(void *obj, const H5VL_loc_params_t *loc_params,
-                           H5VL_object_specific_t specific_type, hid_t dxpl_id, void **req,
-                           va_list arguments)
+                           H5VL_object_specific_t specific_type, hid_t dxpl_id, void **req, va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
@@ -18957,13 +19334,13 @@ H5VL_async_object_specific(void *obj, const H5VL_loc_params_t *loc_params,
     if (H5VL_OBJECT_REFRESH == specific_type)
         qtype = BLOCKING;
 
-    if ((ret_value = async_object_specific(qtype, async_instance_g, o, loc_params, specific_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_object_specific\n");
+    if ((ret_value = async_object_specific(qtype, async_instance_g, o, loc_params, specific_type, dxpl_id,
+                                           req, arguments)) < 0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_object_specific\n");
 
     return ret_value;
 } /* end H5VL_async_object_specific() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_object_optional
  *
@@ -18975,24 +19352,24 @@ H5VL_async_object_specific(void *obj, const H5VL_loc_params_t *loc_params,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_object_optional(void *obj, H5VL_object_optional_t opt_type,
-                           hid_t dxpl_id, void **req, va_list arguments)
+H5VL_async_object_optional(void *obj, H5VL_object_optional_t opt_type, hid_t dxpl_id, void **req,
+                           va_list arguments)
 {
-    H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    H5VL_async_t   *o = (H5VL_async_t *)obj;
+    herr_t          ret_value;
     task_list_qtype qtype = ISOLATED;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL OBJECT Optional\n");
 #endif
 
-    if ((ret_value = async_object_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) < 0 )
-        fprintf(stderr,"  [ASYNC VOL ERROR] with async_object_optional\n");
+    if ((ret_value = async_object_optional(qtype, async_instance_g, o, opt_type, dxpl_id, req, arguments)) <
+        0)
+        fprintf(stderr, "  [ASYNC VOL ERROR] with async_object_optional\n");
 
     return ret_value;
 } /* end H5VL_async_object_optional() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_introspect_get_conn_clss
  *
@@ -19003,29 +19380,26 @@ H5VL_async_object_optional(void *obj, H5VL_object_optional_t opt_type,
  *-------------------------------------------------------------------------
  */
 herr_t
-H5VL_async_introspect_get_conn_cls(void *obj, H5VL_get_conn_lvl_t lvl,
-                                   const H5VL_class_t **conn_cls)
+H5VL_async_introspect_get_conn_cls(void *obj, H5VL_get_conn_lvl_t lvl, const H5VL_class_t **conn_cls)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL INTROSPECT GetConnCls\n");
 #endif
 
     /* Check for querying this connector's class */
-    if(H5VL_GET_CONN_LVL_CURR == lvl) {
+    if (H5VL_GET_CONN_LVL_CURR == lvl) {
         *conn_cls = &H5VL_async_g;
         ret_value = 0;
     } /* end if */
     else
-        ret_value = H5VLintrospect_get_conn_cls(o->under_object, o->under_vol_id,
-                                                lvl, conn_cls);
+        ret_value = H5VLintrospect_get_conn_cls(o->under_object, o->under_vol_id, lvl, conn_cls);
 
     return ret_value;
 } /* end H5VL_async_introspect_get_conn_cls() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_introspect_get_cap_flags
  *
@@ -19040,7 +19414,7 @@ herr_t
 H5VL_async_introspect_get_cap_flags(const void *_info, unsigned *cap_flags)
 {
     const H5VL_async_info_t *info = (const H5VL_async_info_t *)_info;
-    herr_t                          ret_value;
+    herr_t                   ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL INTROSPECT GetCapFlags\n");
@@ -19056,7 +19430,6 @@ H5VL_async_introspect_get_cap_flags(const void *_info, unsigned *cap_flags)
     return ret_value;
 } /* end H5VL_async_introspect_get_cap_flags() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_introspect_opt_query
  *
@@ -19067,11 +19440,10 @@ H5VL_async_introspect_get_cap_flags(const void *_info, unsigned *cap_flags)
  *-------------------------------------------------------------------------
  */
 herr_t
-H5VL_async_introspect_opt_query(void *obj, H5VL_subclass_t cls,
-                                int opt_type, uint64_t *flags)
+H5VL_async_introspect_opt_query(void *obj, H5VL_subclass_t cls, int opt_type, uint64_t *flags)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL INTROSPECT OptQuery\n");
@@ -19081,24 +19453,22 @@ H5VL_async_introspect_opt_query(void *obj, H5VL_subclass_t cls,
      * query for the underlying VOL connector's support in the actual file
      * create or query operation.
      */
-    if(H5VL_NATIVE_FILE_POST_OPEN == opt_type) {
-        if(flags)
+    if (H5VL_NATIVE_FILE_POST_OPEN == opt_type) {
+        if (flags)
             *flags = H5VL_OPT_QUERY_SUPPORTED;
         ret_value = 0;
     } /* end if */
-    else if(H5VL_REQUEST_GET_EXEC_TIME == opt_type) {
-        if(flags)
+    else if (H5VL_REQUEST_GET_EXEC_TIME == opt_type) {
+        if (flags)
             *flags = H5VL_OPT_QUERY_SUPPORTED;
         ret_value = 0;
     } /* end if */
     else
-        ret_value = H5VLintrospect_opt_query(o->under_object, o->under_vol_id, cls,
-                                             opt_type, flags);
+        ret_value = H5VLintrospect_opt_query(o->under_object, o->under_vol_id, cls, opt_type, flags);
 
     return ret_value;
 } /* end H5VL_async_introspect_opt_query() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_request_wait
  *
@@ -19115,15 +19485,15 @@ H5VL_async_introspect_opt_query(void *obj, H5VL_subclass_t cls,
 static herr_t
 H5VL_async_request_wait(void *obj, uint64_t timeout, H5VL_request_status_t *status)
 {
-    herr_t ret_value = 0;
-    clock_t start_time, now_time;
-    double elapsed, trigger;
-    H5VL_async_t *request;
-    async_task_t *task;
-    ABT_thread_state    state;
-    hbool_t acquired = false;
-    unsigned int mutex_count = 1;
-    hbool_t tmp = async_instance_g->start_abt_push;
+    herr_t           ret_value = 0;
+    clock_t          start_time, now_time;
+    double           elapsed, trigger;
+    H5VL_async_t    *request;
+    async_task_t    *task;
+    ABT_thread_state state;
+    hbool_t          acquired    = false;
+    unsigned int     mutex_count = 1;
+    hbool_t          tmp         = async_instance_g->start_abt_push;
 
     assert(obj);
     assert(status);
@@ -19132,8 +19502,8 @@ H5VL_async_request_wait(void *obj, uint64_t timeout, H5VL_request_status_t *stat
     printf("------- ASYNC VOL REQUEST Wait\n");
 #endif
 
-    request = (H5VL_async_t*)obj;
-    task = request->my_task;
+    request = (H5VL_async_t *)obj;
+    task    = request->my_task;
     if (task == NULL) {
         fprintf(stderr, "  [ASYNC VOL ERROR] %s task from request is invalid\n", __func__);
         *status = H5VL_REQUEST_STATUS_FAIL;
@@ -19147,41 +19517,42 @@ H5VL_async_request_wait(void *obj, uint64_t timeout, H5VL_request_status_t *stat
 
     async_instance_g->start_abt_push = true;
 
-    if (task->async_obj && get_n_running_task_in_queue_obj(task->async_obj) == 0 && task->async_obj->pool_ptr && async_instance_g->qhead.queue)
+    if (task->async_obj && get_n_running_task_in_queue_obj(task->async_obj) == 0 &&
+        task->async_obj->pool_ptr && async_instance_g->qhead.queue)
         push_task_to_abt_pool(&async_instance_g->qhead, *task->async_obj->pool_ptr);
 
     if (H5TSmutex_release(&mutex_count) < 0)
         fprintf(stderr, "  [ASYNC VOL ERROR] %s with H5TSmutex_release\n", __func__);
 
-    trigger = (double)timeout;
+    trigger    = (double)timeout;
     start_time = clock();
 
     do {
         /* if (NULL == task->abt_thread) { */
-            if (task->is_done == 1 || task->magic != TASK_MAGIC) {
-                if(task->err_stack)
-                    *status = H5VL_REQUEST_STATUS_FAIL;
-                else
-                    *status = H5VL_REQUEST_STATUS_SUCCEED;
-                goto done;
-            }
+        if (task->is_done == 1 || task->magic != TASK_MAGIC) {
+            if (task->err_stack)
+                *status = H5VL_REQUEST_STATUS_FAIL;
+            else
+                *status = H5VL_REQUEST_STATUS_SUCCEED;
+            goto done;
+        }
         /* } */
 
         if (timeout == H5ES_WAIT_FOREVER && task->eventual) {
             ABT_eventual_wait(task->eventual, NULL);
             *status = H5VL_REQUEST_STATUS_SUCCEED;
-            if(task->err_stack != 0) {
+            if (task->err_stack != 0) {
                 *status = H5VL_REQUEST_STATUS_FAIL;
                 goto done;
             }
             goto done;
         }
         else if (task->abt_thread) {
-            ABT_thread_get_state (task->abt_thread, &state);
+            ABT_thread_get_state(task->abt_thread, &state);
             if (ABT_THREAD_STATE_TERMINATED != state) {
                 *status = H5VL_REQUEST_STATUS_IN_PROGRESS;
             }
-            if(task->err_stack != 0) {
+            if (task->err_stack != 0) {
                 *status = H5VL_REQUEST_STATUS_FAIL;
                 goto done;
             }
@@ -19189,14 +19560,15 @@ H5VL_async_request_wait(void *obj, uint64_t timeout, H5VL_request_status_t *stat
 
         usleep(100000);
         now_time = clock();
-        elapsed = (double)(now_time - start_time) / CLOCKS_PER_SEC;
+        elapsed  = (double)(now_time - start_time) / CLOCKS_PER_SEC;
 
         *status = H5VL_REQUEST_STATUS_IN_PROGRESS;
-    } while (elapsed < trigger) ;
+    } while (elapsed < trigger);
 
 #ifdef ENABLE_DBG_MSG
     if (elapsed > timeout)
-        fprintf(stderr, "  [ASYNC VOL] timedout during wait (elapsed=%es, timeout=%.1fs)\n", elapsed, trigger);
+        fprintf(stderr, "  [ASYNC VOL] timedout during wait (elapsed=%es, timeout=%.1fs)\n", elapsed,
+                trigger);
 #endif
 
 done:
@@ -19204,13 +19576,12 @@ done:
         if (H5TSmutex_acquire(mutex_count, &acquired) < 0)
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with H5TSmutex_acquire\n", __func__);
     }
- 
+
     async_instance_g->start_abt_push = tmp;
 
     return ret_value;
 } /* end H5VL_async_request_wait() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_request_notify
  *
@@ -19228,7 +19599,7 @@ static herr_t
 H5VL_async_request_notify(void *obj, H5VL_request_notify_t cb, void *ctx)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL REQUEST Notify\n");
@@ -19236,13 +19607,12 @@ H5VL_async_request_notify(void *obj, H5VL_request_notify_t cb, void *ctx)
 
     ret_value = H5VLrequest_notify(o->under_object, o->under_vol_id, cb, ctx);
 
-    if(ret_value >= 0)
+    if (ret_value >= 0)
         H5VL_async_free_obj(o);
 
     return ret_value;
 } /* end H5VL_async_request_notify() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_request_cancel
  *
@@ -19259,7 +19629,7 @@ static herr_t
 H5VL_async_request_cancel(void *obj, H5VL_request_status_t *status)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL REQUEST Cancel\n");
@@ -19267,13 +19637,12 @@ H5VL_async_request_cancel(void *obj, H5VL_request_status_t *status)
 
     ret_value = H5VLrequest_cancel(o->under_object, o->under_vol_id, status);
 
-    if(ret_value >= 0)
+    if (ret_value >= 0)
         H5VL_async_free_obj(o);
 
     return ret_value;
 } /* end H5VL_async_request_cancel() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_request_specific
  *
@@ -19285,22 +19654,21 @@ H5VL_async_request_cancel(void *obj, H5VL_request_status_t *status)
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_request_specific(void *obj, H5VL_request_specific_t specific_type,
-                            va_list arguments)
+H5VL_async_request_specific(void *obj, H5VL_request_specific_t specific_type, va_list arguments)
 {
     H5VL_async_t *async_obj;
     async_task_t *task;
-    hid_t *err_stack_id_ptr;
-    uint64_t *op_exec_ts, *op_exec_time;
-    herr_t ret_value = -1;
+    hid_t        *err_stack_id_ptr;
+    uint64_t     *op_exec_ts, *op_exec_time;
+    herr_t        ret_value = -1;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL REQUEST Specific\n");
 #endif
 
-    if(H5VL_REQUEST_GET_ERR_STACK == specific_type) {
-        async_obj = (H5VL_async_t*)obj;
-        task = async_obj->my_task;
+    if (H5VL_REQUEST_GET_ERR_STACK == specific_type) {
+        async_obj = (H5VL_async_t *)obj;
+        task      = async_obj->my_task;
         if (task == NULL) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with request object\n", __func__);
             return -1;
@@ -19311,7 +19679,7 @@ H5VL_async_request_specific(void *obj, H5VL_request_specific_t specific_type,
         assert(err_stack_id_ptr);
 
         /* Increment refcount on task's error stack, if it has one */
-        if(H5I_INVALID_HID != task->err_stack)
+        if (H5I_INVALID_HID != task->err_stack)
             H5Iinc_ref(task->err_stack);
 
         /* Return the task's error stack (including H5I_INVALID_HID) */
@@ -19320,18 +19688,18 @@ H5VL_async_request_specific(void *obj, H5VL_request_specific_t specific_type,
         ret_value = 0;
     } /* end if */
     else if (H5VL_REQUEST_GET_EXEC_TIME == specific_type) {
-        async_obj = (H5VL_async_t*)obj;
-        task = async_obj->my_task;
+        async_obj = (H5VL_async_t *)obj;
+        task      = async_obj->my_task;
         if (task == NULL) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with request object\n", __func__);
             return -1;
         }
 
-        op_exec_ts = va_arg(arguments, uint64_t *);
+        op_exec_ts   = va_arg(arguments, uint64_t *);
         op_exec_time = va_arg(arguments, uint64_t *);
 
-        *op_exec_ts = (uint64_t)task->create_time;
-        *op_exec_time = (uint64_t)(task->end_time - task->start_time)/CLOCKS_PER_SEC*1000000000LL;
+        *op_exec_ts   = (uint64_t)task->create_time;
+        *op_exec_time = (uint64_t)(task->end_time - task->start_time) / CLOCKS_PER_SEC * 1000000000LL;
 
         ret_value = 0;
     }
@@ -19341,7 +19709,6 @@ H5VL_async_request_specific(void *obj, H5VL_request_specific_t specific_type,
     return ret_value;
 } /* end H5VL_async_request_specific() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_request_optional
  *
@@ -19353,8 +19720,7 @@ H5VL_async_request_specific(void *obj, H5VL_request_specific_t specific_type,
  *-------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_request_optional(void *obj, H5VL_request_optional_t opt_type,
-                            va_list arguments)
+H5VL_async_request_optional(void *obj, H5VL_request_optional_t opt_type, va_list arguments)
 {
     herr_t ret_value = -1;
 
@@ -19363,20 +19729,20 @@ H5VL_async_request_optional(void *obj, H5VL_request_optional_t opt_type,
 #endif
 
     if (H5VL_REQUEST_GET_EXEC_TIME == opt_type) {
-        H5VL_async_t *async_obj = (H5VL_async_t*)obj;
-        async_task_t *task = async_obj->my_task;
-        uint64_t *op_exec_ts, *op_exec_time;
+        H5VL_async_t *async_obj = (H5VL_async_t *)obj;
+        async_task_t *task      = async_obj->my_task;
+        uint64_t     *op_exec_ts, *op_exec_time;
 
         if (task == NULL) {
             fprintf(stderr, "  [ASYNC VOL ERROR] %s with request object\n", __func__);
             return -1;
         }
 
-        op_exec_ts = va_arg(arguments, uint64_t *);
+        op_exec_ts   = va_arg(arguments, uint64_t *);
         op_exec_time = va_arg(arguments, uint64_t *);
 
-        *op_exec_ts = (uint64_t)task->create_time;
-        *op_exec_time = (uint64_t)(task->end_time - task->start_time)/CLOCKS_PER_SEC*1000000000LL;
+        *op_exec_ts   = (uint64_t)task->create_time;
+        *op_exec_time = (uint64_t)(task->end_time - task->start_time) / CLOCKS_PER_SEC * 1000000000LL;
 
         ret_value = 0;
     }
@@ -19386,7 +19752,6 @@ H5VL_async_request_optional(void *obj, H5VL_request_optional_t opt_type,
     return ret_value;
 } /* end H5VL_async_request_optional() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_request_free
  *
@@ -19420,7 +19785,6 @@ H5VL_async_request_free(void *obj)
     return 0;
 } /* end H5VL_async_request_free() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_blob_put
  *
@@ -19431,23 +19795,20 @@ H5VL_async_request_free(void *obj)
  *-------------------------------------------------------------------------
  */
 herr_t
-H5VL_async_blob_put(void *obj, const void *buf, size_t size,
-                    void *blob_id, void *ctx)
+H5VL_async_blob_put(void *obj, const void *buf, size_t size, void *blob_id, void *ctx)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL BLOB Put\n");
 #endif
 
-    ret_value = H5VLblob_put(o->under_object, o->under_vol_id, buf, size,
-                             blob_id, ctx);
+    ret_value = H5VLblob_put(o->under_object, o->under_vol_id, buf, size, blob_id, ctx);
 
     return ret_value;
 } /* end H5VL_async_blob_put() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_blob_get
  *
@@ -19458,23 +19819,20 @@ H5VL_async_blob_put(void *obj, const void *buf, size_t size,
  *-------------------------------------------------------------------------
  */
 herr_t
-H5VL_async_blob_get(void *obj, const void *blob_id, void *buf,
-                    size_t size, void *ctx)
+H5VL_async_blob_get(void *obj, const void *blob_id, void *buf, size_t size, void *ctx)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL BLOB Get\n");
 #endif
 
-    ret_value = H5VLblob_get(o->under_object, o->under_vol_id, blob_id, buf,
-                             size, ctx);
+    ret_value = H5VLblob_get(o->under_object, o->under_vol_id, blob_id, buf, size, ctx);
 
     return ret_value;
 } /* end H5VL_async_blob_get() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_blob_specific
  *
@@ -19485,23 +19843,20 @@ H5VL_async_blob_get(void *obj, const void *blob_id, void *buf,
  *-------------------------------------------------------------------------
  */
 herr_t
-H5VL_async_blob_specific(void *obj, void *blob_id,
-                         H5VL_blob_specific_t specific_type, va_list arguments)
+H5VL_async_blob_specific(void *obj, void *blob_id, H5VL_blob_specific_t specific_type, va_list arguments)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL BLOB Specific\n");
 #endif
 
-    ret_value = H5VLblob_specific(o->under_object, o->under_vol_id, blob_id,
-                                  specific_type, arguments);
+    ret_value = H5VLblob_specific(o->under_object, o->under_vol_id, blob_id, specific_type, arguments);
 
     return ret_value;
 } /* end H5VL_async_blob_specific() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_blob_optional
  *
@@ -19512,23 +19867,20 @@ H5VL_async_blob_specific(void *obj, void *blob_id,
  *-------------------------------------------------------------------------
  */
 herr_t
-H5VL_async_blob_optional(void *obj, void *blob_id,
-                         H5VL_blob_optional_t opt_type, va_list arguments)
+H5VL_async_blob_optional(void *obj, void *blob_id, H5VL_blob_optional_t opt_type, va_list arguments)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL BLOB Optional\n");
 #endif
 
-    ret_value = H5VLblob_optional(o->under_object, o->under_vol_id, blob_id,
-                                  opt_type, arguments);
+    ret_value = H5VLblob_optional(o->under_object, o->under_vol_id, blob_id, opt_type, arguments);
 
     return ret_value;
 } /* end H5VL_async_blob_optional() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_token_cmp
  *
@@ -19541,11 +19893,10 @@ H5VL_async_blob_optional(void *obj, void *blob_id,
  *---------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_token_cmp(void *obj, const H5O_token_t *token1,
-                     const H5O_token_t *token2, int *cmp_value)
+H5VL_async_token_cmp(void *obj, const H5O_token_t *token1, const H5O_token_t *token2, int *cmp_value)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL TOKEN Compare\n");
@@ -19562,7 +19913,6 @@ H5VL_async_token_cmp(void *obj, const H5O_token_t *token1,
     return ret_value;
 } /* end H5VL_async_token_cmp() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_token_to_str
  *
@@ -19574,11 +19924,10 @@ H5VL_async_token_cmp(void *obj, const H5O_token_t *token1,
  *---------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_token_to_str(void *obj, H5I_type_t obj_type,
-                        const H5O_token_t *token, char **token_str)
+H5VL_async_token_to_str(void *obj, H5I_type_t obj_type, const H5O_token_t *token, char **token_str)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL TOKEN To string\n");
@@ -19594,7 +19943,6 @@ H5VL_async_token_to_str(void *obj, H5I_type_t obj_type,
     return ret_value;
 } /* end H5VL_async_token_to_str() */
 
-
 /*---------------------------------------------------------------------------
  * Function:    H5VL_async_token_from_str
  *
@@ -19606,11 +19954,10 @@ H5VL_async_token_to_str(void *obj, H5I_type_t obj_type,
  *---------------------------------------------------------------------------
  */
 static herr_t
-H5VL_async_token_from_str(void *obj, H5I_type_t obj_type,
-                          const char *token_str, H5O_token_t *token)
+H5VL_async_token_from_str(void *obj, H5I_type_t obj_type, const char *token_str, H5O_token_t *token)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL TOKEN From string\n");
@@ -19626,7 +19973,6 @@ H5VL_async_token_from_str(void *obj, H5I_type_t obj_type,
     return ret_value;
 } /* end H5VL_async_token_from_str() */
 
-
 /*-------------------------------------------------------------------------
  * Function:    H5VL_async_optional
  *
@@ -19637,19 +19983,16 @@ H5VL_async_token_from_str(void *obj, H5I_type_t obj_type,
  *-------------------------------------------------------------------------
  */
 herr_t
-H5VL_async_optional(void *obj, int op_type, hid_t dxpl_id, void **req,
-                    va_list arguments)
+H5VL_async_optional(void *obj, int op_type, hid_t dxpl_id, void **req, va_list arguments)
 {
     H5VL_async_t *o = (H5VL_async_t *)obj;
-    herr_t ret_value;
+    herr_t        ret_value;
 
 #ifdef ENABLE_ASYNC_LOGGING
     printf("------- ASYNC VOL generic Optional\n");
 #endif
 
-    ret_value = H5VLoptional(o->under_object, o->under_vol_id, op_type,
-                             dxpl_id, req, arguments);
+    ret_value = H5VLoptional(o->under_object, o->under_vol_id, op_type, dxpl_id, req, arguments);
 
     return ret_value;
 } /* end H5VL_async_optional() */
-

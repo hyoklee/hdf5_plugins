@@ -6,12 +6,12 @@
 #define __h5_async_lib_H
 
 /* Public headers needed by this file */
-#include "hdf5.h"        /* HDF5 */
+#include "hdf5.h" /* HDF5 */
 
 /* Pass-through VOL connector info (for H5Pset_vol_info) */
 typedef struct H5VL_async_info_t {
-    hid_t under_vol_id;         /* VOL ID for under VOL */
-    void *under_vol_info;       /* VOL info for under VOL */
+    hid_t under_vol_id;   /* VOL ID for under VOL */
+    void *under_vol_info; /* VOL info for under VOL */
 } H5VL_async_info_t;
 
 #ifdef __cplusplus
@@ -32,4 +32,3 @@ extern herr_t H5Dset_delay_time(hid_t dset_id, hid_t dxpl_id, uint64_t time_us);
 #endif
 
 #endif /* __h5_async_lib_H */
-
