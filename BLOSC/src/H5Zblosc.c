@@ -242,17 +242,17 @@ blosc_filter(unsigned int flags, size_t cd_nelmts, const unsigned int cd_values[
              size_t *buf_size, void **buf)
 {
 
-    void  *outbuf = NULL;
-    int    status = 0; /* Return code from Blosc routines */
-    size_t typesize;
-    size_t outbuf_size;
-    int    clevel    = 5; /* Compression level default */
-    int    doshuffle = 1; /* Shuffle default */
-    int    compcode;      /* Blosc compressor */
-    int    code;
-    char  *compname = "zstd"; /* The compressor by default */
+    void       *outbuf = NULL;
+    int         status = 0; /* Return code from Blosc routines */
+    size_t      typesize;
+    size_t      outbuf_size;
+    int         clevel    = 5; /* Compression level default */
+    int         doshuffle = 1; /* Shuffle default */
+    int         compcode;      /* Blosc compressor */
+    int         code;
+    char       *compname = "zstd"; /* The compressor by default */
     const char *complist;
-    char   errmsg[256];
+    char        errmsg[256];
 
     /* Filter params that are always set */
     typesize    = cd_values[2]; /* The datatype size */
