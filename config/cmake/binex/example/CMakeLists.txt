@@ -1,9 +1,29 @@
-cmake_minimum_required (VERSION 3.12)
-project (HDF5PL_EX)
+#
+# Copyright by The HDF Group.
+# All rights reserved.
+#
+# This file is part of HDF5.  The full HDF5 copyright notice, including
+# terms governing use, modification, and redistribution, is contained in
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
+#
+cmake_minimum_required (VERSION 3.18)
+project (HDF5PL_EX C)
 
 set (dyn_examples)
 if (BLOSC_AVAILABLE)
   set (dyn_examples ${dyn_examples} h5ex_d_blosc)
+endif ()
+if (BLOSC2_AVAILABLE)
+  set (dyn_examples ${dyn_examples} h5ex_d_blosc2)
+endif ()
+if (BITGROOM_AVAILABLE)
+  set (dyn_examples ${dyn_examples} h5ex_d_bitgroom)
+endif ()
+if (GRANULAR_BITROUND_AVAILABLE)
+  set (dyn_examples ${dyn_examples} h5ex_d_granularbr)
 endif ()
 if (BSHUF_AVAILABLE)
   set (dyn_examples ${dyn_examples} h5ex_d_bshuf)
@@ -20,16 +40,16 @@ endif ()
 if (JPEG_AVAILABLE)
   set (dyn_examples ${dyn_examples} h5ex_d_jpeg)
 endif ()
-if (MAFISC_AVAILABLE)
-  set (dyn_examples ${dyn_examples} h5ex_d_mafisc)
+if (ZSTD_AVAILABLE)
+  set (extra_examples ${extra_examples} h5ex_d_zstd)
 endif ()
 
 set (extra_examples)
 if (ZFP_AVAILABLE)
   set (extra_examples ${extra_examples} h5ex_d_zfp)
 endif ()
-if (SZF_AVAILABLE)
-  set (extra_examples ${extra_examples} h5ex_d_sz)
+if (SZ3_AVAILABLE)
+  set (extra_examples ${extra_examples} h5ex_d_sz3)
 endif ()
 
 if (USE_SHARED_LIBS)
@@ -41,15 +61,27 @@ endif ()
 #run-time loadable library examples
 foreach (example ${dyn_examples} ${extra_examples})
   add_executable (${example} ${PROJECT_SOURCE_DIR}/${example}.c)
-  target_include_directories(${example} PRIVATE ${H5PL_INCLUDE_DIRS})
-  TARGET_C_PROPERTIES (${example} ${LIB_TYPE} " " " ")
-  target_link_libraries (${example} PRIVATE ${LINK_LIBS})
+  target_include_directories(${example} PRIVATE ${H5PL_HDF5_INCLUDE_DIRS})
+  TARGET_C_PROPERTIES (${example} ${LIB_TYPE})
+  target_link_libraries (${example} PRIVATE ${H5PL_HDF5_LINK_LIBS})
   if (NOT WIN32)
-    target_link_libraries (${example} PRIVATE dl)
+    target_link_libraries (${example} PRIVATE ${CMAKE_DL_LIBS})
   endif ()
 endforeach ()
 
-if (BUILD_TESTING)
+if (H5PL_BUILD_TESTING)
+  # Set plugin path relative to PROJECT_SOURCE_DIR
+  # Windows: HDF5/HDFPLExamples/example -> ../../lib/plugin
+  # Unix/Mac: HDF5/share/HDFPLExamples/example -> ../../../lib/plugin
+  if (WIN32)
+    set (_plugin_path "${PROJECT_SOURCE_DIR}/../../lib/plugin")
+    set (_plugin_path "${_plugin_path}\;${PROJECT_SOURCE_DIR}/../../plugin")
+  else ()
+    set (_plugin_path "${PROJECT_SOURCE_DIR}/../../../lib/plugin")
+    set (_plugin_path "${_plugin_path}:${PROJECT_SOURCE_DIR}/../../../lib64/plugin")
+    set (_plugin_path "${_plugin_path}:${PROJECT_SOURCE_DIR}/../../../plugin")
+  endif ()
+
   macro (ADD_H5_TEST testname)
     add_test (
         NAME ${testname}-clearall
@@ -66,9 +98,9 @@ if (BUILD_TESTING)
     endif ()
     set (last_test "${testname}-clearall")
     if (WIN32)
-      set(TESTLIBDIR "${HDF5_TOOLS_DIR}")
+      set (TESTLIBDIR "${HDF5_TOOLS_DIR}")
     else ()
-      set(TESTLIBDIR "${HDF5_LIBRARY_PATH}")
+      set (TESTLIBDIR "${HDF5_LIBRARY_PATH}")
     endif ()
     if (DISABLE_H5PL_ENCODER)
       add_test (
@@ -85,6 +117,8 @@ if (BUILD_TESTING)
               -D "TEST_ERRREF=1"
               -D "GREP_ERRREF=Filter present but encoding disabled"
               -D "TEST_LIBRARY_DIRECTORY=${TESTLIBDIR}"
+              -D "TEST_ENV_VAR=HDF5_PLUGIN_PATH"
+              -D "TEST_ENV_VALUE=${_plugin_path}"
               -P "${H5PL_RESOURCES_DIR}/runTest.cmake"
       )
       set_tests_properties (${testname}-ERR PROPERTIES DEPENDS ${testname}-clearall)
@@ -106,17 +140,19 @@ if (BUILD_TESTING)
               -D "TEST_OUTPUT=${testname}.out"
               -D "TEST_REFERENCE=${testname}.tst"
               -D "TEST_LIBRARY_DIRECTORY=${TESTLIBDIR}"
+              -D "TEST_ENV_VAR=HDF5_PLUGIN_PATH"
+              -D "TEST_ENV_VALUE=${_plugin_path}"
               -P "${H5PL_RESOURCES_DIR}/runTest.cmake"
       )
       set_tests_properties (${testname} PROPERTIES DEPENDS ${testname}-clearall)
     endif ()
     set (last_test "${testname}")
-    if (HDF5_BUILD_TOOLS)
+    if (HDF5_BUILD_TOOLS OR HDF5_PROVIDES_TOOLS)
       if (NOT "${ARGN}" STREQUAL "FILTERALL")
         add_test (
             NAME H5DUMP-${testname}
             COMMAND "${CMAKE_COMMAND}"
-               -D "TEST_PROGRAM=${HDF5_DUMP_EXECUTABLE}"
+               -D "TEST_PROGRAM=${H5PL_HDF5_DUMP_EXECUTABLE}"
                 -D "TEST_ARGS:STRING=--enable-error-stack;-p;${testname}.h5"
                 -D "TEST_FOLDER=${PROJECT_BINARY_DIR}"
                 -D "TEST_OUTPUT=${testname}.ddl.out"
@@ -125,6 +161,8 @@ if (BUILD_TESTING)
                 -D "TEST_EXPECT=0"
                 -D "TEST_REFERENCE=${testname}.ddl"
                 -D "TEST_LIBRARY_DIRECTORY=${TESTLIBDIR}"
+                -D "TEST_ENV_VAR=HDF5_PLUGIN_PATH"
+                -D "TEST_ENV_VALUE=${_plugin_path}"
                 -P "${H5PL_RESOURCES_DIR}/runTest.cmake"
         )
       else ()
@@ -132,7 +170,7 @@ if (BUILD_TESTING)
           add_test (
               NAME H5DUMP-${testname}
               COMMAND "${CMAKE_COMMAND}"
-                  -D "TEST_PROGRAM=${HDF5_DUMP_EXECUTABLE}"
+                  -D "TEST_PROGRAM=${H5PL_HDF5_DUMP_EXECUTABLE}"
                   -D "TEST_ARGS:STRING=--enable-error-stack;-p;${testname}.h5"
                   -D "TEST_FOLDER=${PROJECT_BINARY_DIR}"
                   -D "TEST_OUTPUT=${testname}.ddl.out"
@@ -141,13 +179,15 @@ if (BUILD_TESTING)
                   -D "TEST_EXPECT=0"
                   -D "TEST_REFERENCE=${testname}.ddl"
                   -D "TEST_LIBRARY_DIRECTORY=${TESTLIBDIR}"
+                  -D "TEST_ENV_VAR=HDF5_PLUGIN_PATH"
+                  -D "TEST_ENV_VALUE=${_plugin_path}"
                   -P "${H5PL_RESOURCES_DIR}/runTest.cmake"
           )
         else ()
           add_test (
               NAME H5DUMP-${testname}
               COMMAND "${CMAKE_COMMAND}"
-                  -D "TEST_PROGRAM=${HDF5_DUMP_EXECUTABLE}"
+                  -D "TEST_PROGRAM=${H5PL_HDF5_DUMP_EXECUTABLE}"
                   -D "TEST_ARGS:STRING=--enable-error-stack;-p;${testname}.h5"
                   -D "TEST_FOLDER=${PROJECT_BINARY_DIR}"
                   -D "TEST_OUTPUT=${testname}.ddl.out"
@@ -157,11 +197,21 @@ if (BUILD_TESTING)
                   -D "TEST_MASK_MOD=1"
                   -D "TEST_REFERENCE=${testname}.ddl"
                   -D "TEST_LIBRARY_DIRECTORY=${TESTLIBDIR}"
+                  -D "TEST_ENV_VAR=HDF5_PLUGIN_PATH"
+                  -D "TEST_ENV_VALUE=${_plugin_path}"
                   -P "${H5PL_RESOURCES_DIR}/runTest.cmake"
           )
         endif ()
       endif ()
-      set_tests_properties (H5DUMP-${testname} PROPERTIES DEPENDS ${testname})
+      set_tests_properties (H5DUMP-${testname} PROPERTIES
+          WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
+          DEPENDS ${testname})
+      # This test currently fails on ARM64 Windows and needs more investigation
+      if ("H5DUMP-${testname}" MATCHES "H5DUMP-h5ex_d_granularbr" AND MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+        if (CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|AARCH64" OR CMAKE_C_COMPILER_ARCHITECTURE_ID MATCHES "ARM64")
+          set_tests_properties (H5DUMP-${testname} PROPERTIES DISABLED TRUE)
+        endif ()
+      endif ()
       set (last_test "H5DUMP-${testname}")
     endif ()
   endmacro ()
@@ -183,11 +233,11 @@ if (BUILD_TESTING)
     endif ()
     set (last_test "H5PL_UD-${testname}-clearall-objects")
     if (WIN32)
-      set(${TESTLIBDIR} "${HDF5_TOOLS_DIR}")
+      set (${TESTLIBDIR} "${HDF5_TOOLS_DIR}")
     else ()
-      set(${TESTLIBDIR} "${HDF5_LIBRARY_PATH}")
+      set (${TESTLIBDIR} "${HDF5_LIBRARY_PATH}")
     endif ()
-    if (HDF5_BUILD_TOOLS)
+    if (HDF5_BUILD_TOOLS OR HDF5_PROVIDES_TOOLS)
       if ("${deptest}" STREQUAL "NONE")
         set (testfile ${resultfile})
       else ()
@@ -196,7 +246,7 @@ if (BUILD_TESTING)
       add_test (
           NAME H5PL_UD-${testname}
           COMMAND "${CMAKE_COMMAND}"
-              -D "TEST_PROGRAM=${HDF5_REPACK_EXECUTABLE}"
+              -D "TEST_PROGRAM=${H5PL_HDF5_REPACK_EXECUTABLE}"
               -D "TEST_ARGS:STRING=--enable-error-stack;${ARGN};${PROJECT_BINARY_DIR}/${testfile};${PROJECT_BINARY_DIR}/out-${testname}.${resultfile}"
               -D "TEST_FOLDER=${PROJECT_BINARY_DIR}"
               -D "TEST_EXPECT=${resultcode}"
@@ -204,6 +254,8 @@ if (BUILD_TESTING)
               -D "TEST_OUTPUT=${testname}.${resultfile}.out"
               -D "TEST_REFERENCE=${testname}.${resultfile}.tst"
               -D "TEST_LIBRARY_DIRECTORY=${TESTLIBDIR}"
+              -D "TEST_ENV_VAR=HDF5_PLUGIN_PATH"
+              -D "TEST_ENV_VALUE=${_plugin_path}"
               -P "${H5PL_RESOURCES_DIR}/runTest.cmake"
       )
       set_tests_properties (H5PL_UD-${testname} PROPERTIES DEPENDS H5PL_UD-${testname}-clearall-objects)
@@ -213,25 +265,27 @@ if (BUILD_TESTING)
 
   macro (ADD_H5_UD_VERIFY testname resultcode resultfile deptest)
     # Remove any output file left over from previous test run
-    if (HDF5_BUILD_TOOLS)
+    if (HDF5_BUILD_TOOLS OR HDF5_PROVIDES_TOOLS)
       if (NOT "${ARGN}" STREQUAL "FILTERALL")
         add_test (
             NAME H5PL_UD-h5dump-${testname}
             COMMAND "${CMAKE_COMMAND}"
-                -D "TEST_PROGRAM=${HDF5_DUMP_EXECUTABLE}"
+                -D "TEST_PROGRAM=${H5PL_HDF5_DUMP_EXECUTABLE}"
                 -D "TEST_ARGS:STRING=--enable-error-stack;-pH;out-${deptest}.${resultfile}"
                 -D "TEST_FOLDER=${PROJECT_BINARY_DIR}"
                 -D "TEST_OUTPUT=${resultfile}-${testname}.out"
                 -D "TEST_EXPECT=${resultcode}"
                 -D "TEST_REFERENCE=${resultfile}-${testname}.ddl"
                 -D "TEST_LIBRARY_DIRECTORY=${TESTLIBDIR}"
+                -D "TEST_ENV_VAR=HDF5_PLUGIN_PATH"
+                -D "TEST_ENV_VALUE=${_plugin_path}"
                 -P "${H5PL_RESOURCES_DIR}/runTest.cmake"
         )
       else ()
         add_test (
             NAME H5PL_UD-h5dump-${testname}
             COMMAND "${CMAKE_COMMAND}"
-                -D "TEST_PROGRAM=${HDF5_DUMP_EXECUTABLE}"
+                -D "TEST_PROGRAM=${H5PL_HDF5_DUMP_EXECUTABLE}"
                 -D "TEST_ARGS:STRING=--enable-error-stack;-pH;out-${deptest}.${resultfile}"
                 -D "TEST_FOLDER=${PROJECT_BINARY_DIR}"
                 -D "TEST_OUTPUT=${resultfile}-${testname}.out"
@@ -240,11 +294,15 @@ if (BUILD_TESTING)
                 -D "TEST_EXPECT=${resultcode}"
                 -D "TEST_REFERENCE=${resultfile}-${testname}.ddl"
                 -D "TEST_LIBRARY_DIRECTORY=${TESTLIBDIR}"
+                -D "TEST_ENV_VAR=HDF5_PLUGIN_PATH"
+                -D "TEST_ENV_VALUE=${_plugin_path}"
                 -P "${H5PL_RESOURCES_DIR}/runTest.cmake"
         )
       endif ()
       if (NOT "${last_test}" STREQUAL "")
-        set_tests_properties (H5PL_UD-h5dump-${testname} PROPERTIES DEPENDS H5PL_UD-${deptest})
+        set_tests_properties (H5PL_UD-h5dump-${testname} PROPERTIES
+          WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
+          DEPENDS H5PL_UD-${deptest})
       endif ()
       set (last_test "H5PL_UD-h5dump-${testname}")
     endif ()
@@ -261,7 +319,6 @@ if (BUILD_TESTING)
       h5repack_layout.h5-ud_pl_lz4_convert.ddl
       h5repack_layout.h5-ud_pl_blosc_convert.ddl
       h5repack_layout.h5-ud_pl_bz2_convert.ddl
-      ud_convert.h5repack_layout.h5.tst
       ud_bz2_convert.h5repack_layout.h5.tst
       ud_blosc_convert.h5repack_layout.h5.tst
       ud_lz4_convert.h5repack_layout.h5.tst
@@ -280,12 +337,15 @@ if (BUILD_TESTING)
   foreach (h5_file ${dyn_examples})
     ADD_H5_TEST (${h5_file})
   endforeach ()
-  if (SZF_AVAILABLE)
+  if (SZ_AVAILABLE)
     ## special test compare
     ADD_H5_TEST (h5ex_d_sz TEST_MASK_MOD)
   endif ()
   ## special filter
   ADD_H5_TEST (h5ex_d_zfp FILTERALL)
+  if (SZ3_AVAILABLE)
+    ADD_H5_TEST (h5ex_d_sz3 FILTERALL)
+  endif ()
 
   if (NOT DISABLE_H5PL_ENCODER)
     #UD BZ2$

@@ -1,17 +1,17 @@
-HDF5 "ud_convert.h5repack_layout.h5" {
+HDF5 "out-ud_convert.h5repack_layout.h5" {
 GROUP "/" {
    DATASET "dset1" {
       DATATYPE  H5T_STD_I32LE
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 3840 (0.833:1 COMPRESSION)
+         SIZE XXX (0.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32008
             COMMENT bitshuffle; see https://github.com/kiyo-masui/bitshuffle
-            PARAMS { 0 3 4 0 0 0 }
+            PARAMS { 0 4 4 0 0 0 }
          }
       }
       FILLVALUE {
@@ -27,13 +27,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 3840 (0.833:1 COMPRESSION)
+         SIZE XXX (0.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32008
             COMMENT bitshuffle; see https://github.com/kiyo-masui/bitshuffle
-            PARAMS { 0 3 4 0 0 0 }
+            PARAMS { 0 4 4 0 0 0 }
          }
       }
       FILLVALUE {
@@ -49,13 +49,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 3840 (0.833:1 COMPRESSION)
+         SIZE XXX (0.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32008
             COMMENT bitshuffle; see https://github.com/kiyo-masui/bitshuffle
-            PARAMS { 0 3 4 0 0 0 }
+            PARAMS { 0 4 4 0 0 0 }
          }
       }
       FILLVALUE {
@@ -71,13 +71,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 3840 (0.833:1 COMPRESSION)
+         SIZE XXX (0.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32008
             COMMENT bitshuffle; see https://github.com/kiyo-masui/bitshuffle
-            PARAMS { 0 3 4 0 0 0 }
+            PARAMS { 0 4 4 0 0 0 }
          }
       }
       FILLVALUE {
@@ -93,13 +93,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, H5S_UNLIMITED ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 3840 (0.833:1 COMPRESSION)
+         SIZE XXX (0.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32008
             COMMENT bitshuffle; see https://github.com/kiyo-masui/bitshuffle
-            PARAMS { 0 3 4 0 0 0 }
+            PARAMS { 0 4 4 0 0 0 }
          }
       }
       FILLVALUE {
@@ -115,13 +115,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 3840 (0.833:1 COMPRESSION)
+         SIZE XXX (0.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32008
             COMMENT bitshuffle; see https://github.com/kiyo-masui/bitshuffle
-            PARAMS { 0 3 4 0 0 0 }
+            PARAMS { 0 4 4 0 0 0 }
          }
       }
       FILLVALUE {
@@ -137,13 +137,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 3840 (0.833:1 COMPRESSION)
+         SIZE XXX (0.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32008
             COMMENT bitshuffle; see https://github.com/kiyo-masui/bitshuffle
-            PARAMS { 0 3 4 0 0 0 }
+            PARAMS { 0 4 4 0 0 0 }
          }
       }
       FILLVALUE {

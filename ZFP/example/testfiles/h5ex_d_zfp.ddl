@@ -5,13 +5,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 32, 64 ) / ( 32, 64 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 2476 (3.309:1 COMPRESSION)
+         SIZE XXX (3.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32013
-            COMMENT H5Z-ZFP-0.8.0 (ZFP-0.5.5) github.com/LLNL/H5Z-ZFP
-            PARAMS { 5570688 91252346 805306486 -1048576 -527958016 493487 }
+            COMMENT H5Z-ZFP-1.1.1 (ZFP-1.0.1)
+            PARAMS { XXXX }
          }
       }
       FILLVALUE {

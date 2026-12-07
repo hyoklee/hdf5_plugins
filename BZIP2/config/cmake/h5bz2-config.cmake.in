@@ -1,3 +1,14 @@
+#
+# Copyright by The HDF Group.
+# All rights reserved.
+#
+# This file is part of HDF5.  The full HDF5 copyright notice, including
+# terms governing use, modification, and redistribution, is contained in
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
+#
 #-----------------------------------------------------------------------------
 # h5bzip2 Config file for compiling against bzip2 install directory
 #-----------------------------------------------------------------------------
@@ -33,7 +44,7 @@ set (${H5BZ2_PACKAGE_NAME}_VERSION_MINOR  @H5BZ2_VERSION_MINOR@)
 # project which has already build h5bzip2 as a subproject
 #-----------------------------------------------------------------------------
 if (NOT TARGET "@H5BZ2_PACKAGE@")
-  include (@PACKAGE_SHARE_INSTALL_DIR@/@H5BZ2_PACKAGE@/@H5BZ2_PACKAGE@@H5BZ2_PACKAGE_EXT@-targets.cmake)
+  include (@PACKAGE_SHARE_INSTALL_DIR@/@H5BZ2_PACKAGE@@H5BZ2_PACKAGE_EXT@-targets.cmake)
   set (H5BZ2_LIBRARIES "@H5BZ2_LIBRARIES_TO_EXPORT@")
 endif ()
 

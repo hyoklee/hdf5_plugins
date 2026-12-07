@@ -1,5 +1,32 @@
-cmake_minimum_required (VERSION 3.12)
+#
+# Copyright by The HDF Group.
+# All rights reserved.
+#
+# This file is part of HDF5.  The full HDF5 copyright notice, including
+# terms governing use, modification, and redistribution, is contained in
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
+#
+cmake_minimum_required (VERSION 3.18)
 project (H5LZ4 C)
+
+if (POLICY CMP0074)
+  # find_package() uses <PackageName>_ROOT variables.
+  cmake_policy (SET CMP0074 NEW)
+endif ()
+
+if (POLICY CMP0083)
+  # To control generation of Position Independent Executable (PIE) or not,
+  # some flags are required at link time.
+  cmake_policy (SET CMP0083 NEW)
+endif ()
+
+# Avoid warning about DOWNLOAD_EXTRACT_TIMESTAMP in CMake 3.24:
+if (CMAKE_VERSION VERSION_GREATER_EQUAL "3.24.0")
+    cmake_policy(SET CMP0135 NEW)
+endif()
 
 #-----------------------------------------------------------------------------
 # Basic H5LZ4 stuff here
@@ -7,10 +34,11 @@ project (H5LZ4 C)
 if (NOT H5PL_RESOURCES_DIR)
   include (${H5LZ4_SOURCE_DIR}/config/cmake/HDFMacros.cmake)
   include (${H5LZ4_SOURCE_DIR}/config/cmake/HDFPluginMacros.cmake)
+  include (${H5LZ4_SOURCE_DIR}/config/CacheURLs.cmake)
 
   SET_HDF_BUILD_TYPE()
 endif ()
-BASIC_SETTINGS (${LZ4_PACKAGE_NAME})
+BASIC_SETTINGS (H5${LZ4_PACKAGE_NAME})
 
 set (H5LZ4_VERS_MAJOR 1)
 set (H5LZ4_VERS_MINOR 0)
@@ -33,7 +61,7 @@ set (H5LZ4_PACKAGE_URL "http://www.hdfgroup.org")
 set (H5LZ4_PACKAGE_BUGREPORT "help@hdfgroup.org")
 set (H5LZ4_PACKAGE_SOVERSION "${H5LZ4_SOVERS_MAJOR}.${H5LZ4_SOVERS_RELEASE}.${H5LZ4_SOVERS_MINOR}")
 set (H5LZ4_PACKAGE_SOVERSION_MAJOR "${H5LZ4_SOVERS_MAJOR}")
-message("Configuring for lz4 HDF5 Plugin version: " ${H5LZ4_PACKAGE_STRING})
+message(STATUS "Configuring for lz4 HDF5 Plugin version: " ${H5LZ4_PACKAGE_STRING})
 
 #-----------------------------------------------------------------------------
 # Include some macros for reusable code
@@ -49,44 +77,44 @@ include (${H5LZ4_RESOURCES_DIR}/ConfigureChecks.cmake)
 # HDF5 support
 #-----------------------------------------------------------------------------
 HDF5_SUPPORT (TRUE)
-message (STATUS "H5LZ4 link libs: ${LINK_LIBS}")
+message (STATUS "H5LZ4 link libs: ${H5PL_LINK_LIBS}")
 
 #-----------------------------------------------------------------------------
 # Generate the lz4_config.h file containing user settings needed by compilation
 #-----------------------------------------------------------------------------
 configure_file (${H5LZ4_RESOURCES_DIR}/config.h.in ${H5LZ4_BINARY_DIR}/lz4_config.h @ONLY)
 
-INCLUDE_DIRECTORIES (${HDF5_INCLUDE_DIR})
-
-option (BUILD_LZ4_LIBRARY_SOURCE "build the lz4 library within the plugin" ON)
-if (NOT BUILD_LZ4_LIBRARY_SOURCE)
-  include (ExternalProject)
-  set (H5PL_ALLOW_EXTERNAL_SUPPORT "NO" CACHE STRING "Allow External Library Building (NO GIT TGZ)")
-  set_property (CACHE H5PL_ALLOW_EXTERNAL_SUPPORT PROPERTY STRINGS NO GIT TGZ)
-  if (H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "GIT" OR H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "TGZ")
-    option (LZ4_USE_EXTERNAL "Use External Library Building for LZ4" 1)
-    if (H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "GIT")
-      set (LZ4_URL ${LZ4_GIT_URL} CACHE STRING "Path to lz4 git repository")
-      set (LZ4_BRANCH ${LZ4_GIT_BRANCH})
-    elseif (H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "TGZ")
-      if (NOT TGZPATH)
-        set (TGZPATH ${H5LZ4_SOURCE_DIR})
-      endif ()
-      set (LZ4_URL ${TGZPATH}/${LZ4_TGZ_NAME})
-    else ()
-      set (LZ4_USE_EXTERNAL 0)
+include (ExternalProject)
+set (H5PL_ALLOW_EXTERNAL_SUPPORT "NO" CACHE STRING "Allow External Library Building (NO GIT TGZ)")
+set_property (CACHE H5PL_ALLOW_EXTERNAL_SUPPORT PROPERTY STRINGS NO GIT TGZ)
+if (H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "GIT" OR H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "TGZ")
+  option (LZ4_USE_EXTERNAL "Use External Library Building for LZ4" 1)
+  if (H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "GIT")
+    set (LZ4_URL ${LZ4_GIT_URL} CACHE STRING "Path to lz4 git repository")
+    set (LZ4_BRANCH ${LZ4_GIT_BRANCH})
+  elseif (H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "TGZ")
+    if (NOT H5PL_COMP_TGZPATH)
+      set (H5PL_COMP_TGZPATH ${H5LZ4_SOURCE_DIR})
     endif ()
+    set (LZ4_URL ${H5PL_COMP_TGZPATH}/${LZ4_TGZ_NAME})
+  else ()
+    set (LZ4_USE_EXTERNAL 0)
   endif ()
-  #-----------------------------------------------------------------------------
-  # lz4 Library Settings
-  #-----------------------------------------------------------------------------
+endif ()
+#-----------------------------------------------------------------------------
+# lz4 Library Settings
+#-----------------------------------------------------------------------------
+if (NOT H5_LZ4_HEADER)
   if (NOT LZ4_USE_EXTERNAL)
     find_package (LZ4 NAMES ${LZ4_PACKAGE_NAME})
-    if (NOT LZ4_FOUND)
-      find_package (LZ4) # Legacy find
-      if (NOT LZ4_FOUND)
-        message (FATAL_ERROR " lz4 is Required for ${H5LZ4_PACKAGE_NAME} library")
+    if (LZ4_FOUND)
+      if (TARGET lz4::lz4)
+        set (LZ4_LIBRARIES lz4::lz4)
+      else ()
+        message (FATAL_ERROR "Found lz4, but expected target lz4::lz4 was missing")
       endif ()
+    else ()
+      find_package (LZ4) # Legacy find
     endif ()
   endif ()
   if (LZ4_FOUND)
@@ -105,20 +133,19 @@ if (NOT BUILD_LZ4_LIBRARY_SOURCE)
       message (FATAL_ERROR " LZ4 is Required for ${H5LZ4_PACKAGE_NAME} library")
     endif ()
   endif ()
-  message (STATUS "lz4 found: INC=${LZ4_INCLUDE_DIR} TOOLS=${LZ4_LIBRARIES}")
-  set (LINK_LIBS ${LINK_LIBS} ${LZ4_LIBRARIES})
-
-  if (LZ4_FOUND)
-    PACKAGE_LZ4_LIBRARY (${H5PL_ALLOW_EXTERNAL_SUPPORT})
-  endif ()
+else ()
+  # This project is being called from within another and LZ4 is already configured
+  set (H5_HAVE_LZ4_H 1)
 endif ()
+message (STATUS "lz4 found: INC=${LZ4_INCLUDE_DIR} TOOLS=${LZ4_LIBRARIES}")
+set (H5PL_LINK_LIBS ${H5PL_LINK_LIBS} ${LZ4_LIBRARIES})
 #-----------------------------------------------------------------------------
 
 #-----------------------------------------------------------------------------
 # Dashboard and Testing Settings
 #-----------------------------------------------------------------------------
-option (BUILD_TESTING "Build h5lz4 Unit Testing" OFF)
-if (BUILD_TESTING)
+option (H5PL_BUILD_TESTING "Build h5lz4 Unit Testing" OFF)
+if (H5PL_BUILD_TESTING)
   set (DART_TESTING_TIMEOUT 1200 CACHE STRING
        "Timeout in seconds for each test (default 1200=20minutes)")
   enable_testing ()
@@ -129,14 +156,8 @@ endif ()
 
 add_subdirectory (src)
 
-if (H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "GIT" OR H5PL_ALLOW_EXTERNAL_SUPPORT MATCHES "TGZ")
-  if (LZ4_FOUND AND LZ4_USE_EXTERNAL)
-    add_dependencies (${H5LZ4_LIB_TARGET} LZ4)
-  endif ()
-endif ()
-
-option (BUILD_EXAMPLES "Build h5lz4 Examples" OFF)
-if (BUILD_EXAMPLES)
+option (H5PL_BUILD_EXAMPLES "Build h5lz4 Examples" OFF)
+if (H5PL_BUILD_EXAMPLES)
   add_subdirectory (example)
 endif ()
 

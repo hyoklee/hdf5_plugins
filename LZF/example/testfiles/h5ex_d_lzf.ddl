@@ -5,13 +5,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 32, 64 ) / ( 32, 64 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 7749 (1.057:1 COMPRESSION)
+         SIZE XXX (1.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32000
-            COMMENT HDF5 lzf filter; see http://www.hdfgroup.org/services/contributions.html
-            PARAMS { 4 262 128 }
+            COMMENT HDF5 lzf filter; see https://github.com/HDFGroup/hdf5_plugins/blob/master/docs/RegisteredFilterPlugins.md
+            PARAMS { 4 261 128 }
          }
       }
       FILLVALUE {

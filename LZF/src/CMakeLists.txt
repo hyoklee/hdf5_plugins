@@ -1,4 +1,15 @@
-cmake_minimum_required (VERSION 3.12)
+#
+# Copyright by The HDF Group.
+# All rights reserved.
+#
+# This file is part of HDF5.  The full HDF5 copyright notice, including
+# terms governing use, modification, and redistribution, is contained in
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
+#
+cmake_minimum_required (VERSION 3.18)
 project (H5LZF_SRC C)
 
 #-----------------------------------------------------------------------------
@@ -9,8 +20,8 @@ add_definitions (${HDF5_EXTRA_C_FLAGS})
 #-----------------------------------------------------------------------------
 # Setup include Directories
 #-----------------------------------------------------------------------------
-set(H5LZF_INCLUDE_DIRS ${H5LZF_INCLUDE_DIRS}
-    ${HDF5_INCLUDE_DIR} ${H5LZF_BINARY_DIR}
+set (H5LZF_INCLUDE_DIRS ${H5LZF_INCLUDE_DIRS}
+    ${H5PL_HDF5_INCLUDE_DIRS} ${H5LZF_BINARY_DIR}
     ${H5LZF_SRC_SOURCE_DIR}
     ${LZF_INCLUDE_DIRS}
 )
@@ -28,11 +39,11 @@ if (DISABLE_H5LZF_ENCODER)
 endif ()
 target_include_directories(${H5LZF_LIB_TARGET} PRIVATE ${H5LZF_INCLUDE_DIRS})
 #set_property (TARGET ${H5LZF_LIB_TARGET} APPEND PROPERTY COMPILE_DEFINITIONS H5PY_LZF_DEBUG)
-target_link_libraries (${H5LZF_LIB_TARGET} PRIVATE ${LINK_LIBS})
+target_link_libraries (${H5LZF_LIB_TARGET} PRIVATE ${H5PL_LINK_LIBS})
 set_global_variable (H5LZF_LIBRARIES_TO_EXPORT ${H5LZF_LIB_TARGET})
 HDF_SET_LIB_VERSIONS ("H5LZF" ${H5LZF_LIB_TARGET} ${H5LZF_LIB_NAME} MODULE)
 
-if (BUILD_TESTING)
+if (H5PL_BUILD_TESTING)
   #-----------------------------------------------------------------------------
   # Copy plugin library to a plugins folder
   #-----------------------------------------------------------------------------

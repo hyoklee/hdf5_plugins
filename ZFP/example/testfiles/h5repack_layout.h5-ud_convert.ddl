@@ -1,17 +1,17 @@
-HDF5 "ud_convert.h5repack_layout.h5" {
+HDF5 "out-ud_convert.h5repack_layout.h5" {
 GROUP "/" {
    DATASET "dset1" {
       DATATYPE  H5T_STD_I32LE
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 408 (7.843:1 COMPRESSION)
+         SIZE XXX (7.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32013
-            COMMENT H5Z-ZFP-0.8.0 (ZFP-0.5.5) github.com/LLNL/H5Z-ZFP
-            PARAMS { 5570688 91252346 805306484 -1048576 -527958016 493487 }
+            COMMENT H5Z-ZFP-1.1.1 (ZFP-1.0.1)
+            PARAMS { XXXX }
          }
       }
       FILLVALUE {
@@ -27,13 +27,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 408 (7.843:1 COMPRESSION)
+         SIZE XXX (7.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32013
-            COMMENT H5Z-ZFP-0.8.0 (ZFP-0.5.5) github.com/LLNL/H5Z-ZFP
-            PARAMS { 5570688 91252346 805306484 -1048576 -527958016 493487 }
+            COMMENT H5Z-ZFP-1.1.1 (ZFP-1.0.1)
+            PARAMS { XXXX }
          }
       }
       FILLVALUE {
@@ -49,13 +49,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 408 (7.843:1 COMPRESSION)
+         SIZE XXX (7.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32013
-            COMMENT H5Z-ZFP-0.8.0 (ZFP-0.5.5) github.com/LLNL/H5Z-ZFP
-            PARAMS { 5570688 91252346 805306484 -1048576 -527958016 493487 }
+            COMMENT H5Z-ZFP-1.1.1 (ZFP-1.0.1)
+            PARAMS { XXXX }
          }
       }
       FILLVALUE {
@@ -71,13 +71,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 408 (7.843:1 COMPRESSION)
+         SIZE XXX (7.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32013
-            COMMENT H5Z-ZFP-0.8.0 (ZFP-0.5.5) github.com/LLNL/H5Z-ZFP
-            PARAMS { 5570688 91252346 805306484 -1048576 -527958016 493487 }
+            COMMENT H5Z-ZFP-1.1.1 (ZFP-1.0.1)
+            PARAMS { XXXX }
          }
       }
       FILLVALUE {
@@ -93,13 +93,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, H5S_UNLIMITED ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 408 (7.843:1 COMPRESSION)
+         SIZE XXX (7.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32013
-            COMMENT H5Z-ZFP-0.8.0 (ZFP-0.5.5) github.com/LLNL/H5Z-ZFP
-            PARAMS { 5570688 91252346 805306484 -1048576 -527958016 493487 }
+            COMMENT H5Z-ZFP-1.1.1 (ZFP-1.0.1)
+            PARAMS { XXXX }
          }
       }
       FILLVALUE {
@@ -115,13 +115,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 408 (7.843:1 COMPRESSION)
+         SIZE XXX (7.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32013
-            COMMENT H5Z-ZFP-0.8.0 (ZFP-0.5.5) github.com/LLNL/H5Z-ZFP
-            PARAMS { 5570688 91252346 805306484 -1048576 -527958016 493487 }
+            COMMENT H5Z-ZFP-1.1.1 (ZFP-1.0.1)
+            PARAMS { XXXX }
          }
       }
       FILLVALUE {
@@ -137,13 +137,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 40, 20 ) / ( 40, 20 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 408 (7.843:1 COMPRESSION)
+         SIZE XXX (7.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32013
-            COMMENT H5Z-ZFP-0.8.0 (ZFP-0.5.5) github.com/LLNL/H5Z-ZFP
-            PARAMS { 5570688 91252346 805306484 -1048576 -527958016 493487 }
+            COMMENT H5Z-ZFP-1.1.1 (ZFP-1.0.1)
+            PARAMS { XXXX }
          }
       }
       FILLVALUE {

@@ -1,11 +1,23 @@
+#
+# Copyright by The HDF Group.
+# All rights reserved.
+#
+# This file is part of HDF5.  The full HDF5 copyright notice, including
+# terms governing use, modification, and redistribution, is contained in
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
+#
+
 #-------------------------------------------------------------------------------
 macro (BASIC_SETTINGS varname)
-  string(TOUPPER ${varname} PLUGIN_PACKAGE_VARNAME)
-  string(TOLOWER ${varname} PLUGIN_VARNAME)
-  set (H5${PLUGIN_PACKAGE_VARNAME}_PACKAGE "h5${PLUGIN_VARNAME}")
-  set (H5${PLUGIN_PACKAGE_VARNAME}_PACKAGE_NAME "h5${PLUGIN_VARNAME}")
-  string(TOUPPER ${H5${PLUGIN_PACKAGE_VARNAME}_PACKAGE_NAME} PLUGIN_PACKAGE_NAME)
-  string(TOLOWER ${H5${PLUGIN_PACKAGE_VARNAME}_PACKAGE_NAME} PLUGIN_NAME)
+  string (TOUPPER ${varname} PLUGIN_PACKAGE_VARNAME)
+  string (TOLOWER ${varname} PLUGIN_VARNAME)
+  set (${PLUGIN_PACKAGE_VARNAME}_PACKAGE "${PLUGIN_VARNAME}")
+  set (${PLUGIN_PACKAGE_VARNAME}_PACKAGE_NAME "${PLUGIN_VARNAME}")
+  string (TOUPPER ${${PLUGIN_PACKAGE_VARNAME}_PACKAGE_NAME} PLUGIN_PACKAGE_NAME)
+  string (TOLOWER ${${PLUGIN_PACKAGE_VARNAME}_PACKAGE_NAME} PLUGIN_NAME)
   set (CMAKE_NO_SYSTEM_FROM_IMPORTED 1)
 
   #-----------------------------------------------------------------------------
@@ -29,6 +41,36 @@ macro (BASIC_SETTINGS varname)
   #-----------------------------------------------------------------------------
   set (${PLUGIN_PACKAGE_NAME}_LIB_TARGET              ${${PLUGIN_PACKAGE_NAME}_LIB_CORENAME})
 
+  option (H5PL_USE_GNU_DIRS "TRUE to use GNU Coding Standard install directory variables, FALSE to use historical settings" FALSE)
+  if (H5PL_USE_GNU_DIRS)
+    include(GNUInstallDirs)
+    if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_BIN_DIR)
+      set (${PLUGIN_PACKAGE_NAME}_INSTALL_BIN_DIR ${CMAKE_INSTALL_BINDIR})
+    endif ()
+    if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_LIB_DIR)
+      set (${PLUGIN_PACKAGE_NAME}_INSTALL_LIB_DIR ${CMAKE_INSTALL_LIBDIR}/plugin)
+    endif ()
+    if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_JAR_DIR)
+      set (${PLUGIN_PACKAGE_NAME}_INSTALL_JAR_DIR ${CMAKE_INSTALL_LIBDIR})
+    endif ()
+    if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_INCLUDE_DIR)
+      set (${PLUGIN_PACKAGE_NAME}_INSTALL_INCLUDE_DIR ${CMAKE_INSTALL_INCLUDEDIR})
+    endif ()
+    if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_MODULE_DIR)
+      set (${PLUGIN_PACKAGE_NAME}_INSTALL_MODULE_DIR ${CMAKE_INSTALL_INCLUDEDIR}/mod)
+    endif ()
+    if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_DATA_DIR)
+      set (${PLUGIN_PACKAGE_NAME}_INSTALL_DATA_DIR ${CMAKE_INSTALL_DATADIR})
+    endif ()
+    if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_CMAKE_DIR)
+      set (${PLUGIN_PACKAGE_NAME}_INSTALL_CMAKE_DIR ${CMAKE_INSTALL_LIBDIR}/cmake)
+    endif ()
+    if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_DOC_DIR)
+      set (${PLUGIN_PACKAGE_NAME}_INSTALL_DOC_DIR ${CMAKE_INSTALL_DOCDIR})
+    endif ()
+    message(STATUS "GNU: ${${PLUGIN_PACKAGE_NAME}_INSTALL_LIB_DIR}")
+  endif ()
+
   if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_BIN_DIR)
     set (${PLUGIN_PACKAGE_NAME}_INSTALL_BIN_DIR bin)
   endif ()
@@ -39,35 +81,32 @@ macro (BASIC_SETTINGS varname)
     set (${PLUGIN_PACKAGE_NAME}_INSTALL_INCLUDE_DIR include)
   endif ()
   if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_DATA_DIR)
-    if (NOT WIN32)
+    if (NOT MSVC)
+      if (APPLE)
+        if (${PLUGIN_PACKAGE_NAME}_BUILD_FRAMEWORKS)
+          set (${PLUGIN_PACKAGE_NAME}_INSTALL_EXTRA_DIR ../SharedSupport)
+        else ()
+          set (${PLUGIN_PACKAGE_NAME}_INSTALL_EXTRA_DIR share)
+        endif ()
+        set (${PLUGIN_PACKAGE_NAME}_INSTALL_FWRK_DIR ${CMAKE_INSTALL_FRAMEWORK_PREFIX})
+      endif ()
       set (${PLUGIN_PACKAGE_NAME}_INSTALL_DATA_DIR share)
-      set (${PLUGIN_PACKAGE_NAME}_INSTALL_CMAKE_DIR share/cmake/${PLUGIN_NAME})
     else ()
       set (${PLUGIN_PACKAGE_NAME}_INSTALL_DATA_DIR ".")
-      set (${PLUGIN_PACKAGE_NAME}_INSTALL_CMAKE_DIR cmake)
     endif ()
   endif ()
+  if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_CMAKE_DIR)
+    set (${PLUGIN_PACKAGE_NAME}_INSTALL_CMAKE_DIR cmake)
+  endif ()
+  if (NOT ${PLUGIN_PACKAGE_NAME}_INSTALL_DOC_DIR)
+    set (${PLUGIN_PACKAGE_NAME}_INSTALL_DOC_DIR ${${PLUGIN_PACKAGE_NAME}_INSTALL_DATA_DIR})
+  endif ()
+  message(VERBOSE "Final: ${${PLUGIN_PACKAGE_NAME}_INSTALL_LIB_DIR}")
 
   #-----------------------------------------------------------------------------
   # Setup output Directories
   #-----------------------------------------------------------------------------
-  if (NOT ${PLUGIN_PACKAGE_NAME}_EXTERNALLY_CONFIGURED)
-    set (CMAKE_RUNTIME_OUTPUT_DIRECTORY
-        ${PROJECT_BINARY_DIR}/bin CACHE PATH "Single Directory for all Executables."
-    )
-    set (CMAKE_LIBRARY_OUTPUT_DIRECTORY
-        ${PROJECT_BINARY_DIR}/bin CACHE PATH "Single Directory for all Libraries"
-    )
-    set (CMAKE_ARCHIVE_OUTPUT_DIRECTORY
-        ${PROJECT_BINARY_DIR}/bin CACHE PATH "Single Directory for all static libraries."
-    )
-  else ()
-    # if we are externally configured, but the project uses old cmake scripts
-    # this may not be set
-    if (NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
-      set (CMAKE_RUNTIME_OUTPUT_DIRECTORY ${EXECUTABLE_OUTPUT_PATH})
-    endif ()
-  endif ()
+  SET_HDF_OUTPUT_DIRS(${PLUGIN_PACKAGE_NAME})
 
   #-----------------------------------------------------------------------------
   # Targets built within this project are exported at Install time for use
@@ -91,27 +130,30 @@ macro (BASIC_SETTINGS varname)
   set (LIB_TYPE SHARED)
   add_definitions (-D${PLUGIN_PACKAGE_NAME}_BUILT_AS_DYNAMIC_LIB)
 
+  set (CMAKE_POSITION_INDEPENDENT_CODE ON)
+
   if (MSVC)
     set (CMAKE_MFC_FLAG 0)
   endif ()
 
-  set (MAKE_SYSTEM)
-  if (CMAKE_BUILD_TOOL MATCHES "make")
-    set (MAKE_SYSTEM 1)
-  endif ()
+  set (CMAKE_C_STANDARD 99)
+  set (CMAKE_C_STANDARD_REQUIRED TRUE)
 
-  set (CFG_INIT "/${CMAKE_CFG_INTDIR}")
-  if (MAKE_SYSTEM)
-    set (CFG_INIT "")
+  if (HDF5_BUILD_CPP_LIB)
+    ENABLE_LANGUAGE (CXX)
+
+    set (CMAKE_CXX_STANDARD 98)
+    set (CMAKE_CXX_STANDARD_REQUIRED TRUE)
+    set (CMAKE_CXX_EXTENSIONS OFF)
   endif ()
 
   #-----------------------------------------------------------------------------
   # Compiler specific flags : Shouldn't there be compiler tests for these
   #-----------------------------------------------------------------------------
-  if (CMAKE_COMPILER_IS_GNUCC)
+  if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
     set (CMAKE_C_FLAGS "${CMAKE_ANSI_CFLAGS} ${CMAKE_C_FLAGS} -std=c99 -fomit-frame-pointer -finline-functions -fno-common")
   endif ()
-  if (CMAKE_COMPILER_IS_GNUCXX)
+  if (CMAKE_CXX_COMPILER_LOADED AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set (CMAKE_CXX_FLAGS "${CMAKE_ANSI_CFLAGS} ${CMAKE_CXX_FLAGS} -fomit-frame-pointer -finline-functions -fno-common")
   endif ()
 
@@ -119,10 +161,10 @@ macro (BASIC_SETTINGS varname)
   # This is in here to help some of the GCC based IDES like Eclipse
   # and code blocks parse the compiler errors and warnings better.
   #-----------------------------------------------------------------------------
-  if (CMAKE_COMPILER_IS_GNUCC)
+  if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
     set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fmessage-length=0")
   endif ()
-  if (CMAKE_COMPILER_IS_GNUCXX)
+  if (CMAKE_CXX_COMPILER_LOADED AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fmessage-length=0")
   endif ()
 
@@ -145,7 +187,7 @@ macro (HDF5_SUPPORT link_hdf)
   # plugins must use SHARED libraries
   option (USE_SHARED_LIBS "Use Shared Libraries" ON)
 
-  if (NOT HDF5_HDF5_HEADER)
+  if (NOT H5PL_HDF5_HEADER)
     if (USE_SHARED_LIBS)
       set (FIND_HDF_COMPONENTS C shared)
     else ()
@@ -157,26 +199,6 @@ macro (HDF5_SUPPORT link_hdf)
     find_package (HDF5 NAMES ${SEARCH_PACKAGE_NAME} COMPONENTS ${FIND_HDF_COMPONENTS})
     message (STATUS "HDF5 C libs:${HDF5_FOUND} static:${HDF5_static_C_FOUND} and shared:${HDF5_shared_C_FOUND}")
     if (HDF5_FOUND)
-      if (USE_SHARED_LIBS)
-        if (NOT TARGET hdf5::h5dump-shared)
-          add_executable (hdf5::h5dump-shared IMPORTED)
-        endif ()
-        if (NOT TARGET hdf5::h5repack-shared)
-          add_executable (hdf5::h5repack-shared IMPORTED)
-        endif ()
-        set (HDF5_DUMP_EXECUTABLE $<TARGET_FILE:hdf5::h5dump-shared>)
-        set (HDF5_REPACK_EXECUTABLE $<TARGET_FILE:hdf5::h5repack-shared>)
-      else ()
-        if (NOT TARGET hdf5::h5dump)
-          add_executable (hdf5::h5dump IMPORTED)
-        endif()
-        if (NOT TARGET hdf5::h5repack)
-          add_executable (hdf5::h5repack IMPORTED)
-        endif()
-        set (HDF5_DUMP_EXECUTABLE $<TARGET_FILE:hdf5::h5dump>)
-        set (HDF5_REPACK_EXECUTABLE $<TARGET_FILE:hdf5::h5repack>)
-      endif()
-
       if (NOT HDF5_static_C_FOUND AND NOT HDF5_shared_C_FOUND)
         #find library from non-dual-binary package
         set (FIND_HDF_COMPONENTS C)
@@ -184,10 +206,10 @@ macro (HDF5_SUPPORT link_hdf)
 
         find_package (HDF5 NAMES ${SEARCH_PACKAGE_NAME} COMPONENTS ${FIND_HDF_COMPONENTS})
         message (STATUS "HDF5 libs:${HDF5_FOUND} C:${HDF5_C_FOUND}")
-        set (HDF5_LINK_LIBS ${HDF5_LINK_LIBS} ${HDF5_LIBRARIES})
+        set (H5PL_HDF5_LINK_LIBS ${H5PL_HDF5_LINK_LIBS} ${HDF5_LIBRARIES})
         if (${link_hdf})
           #plugin source needs to be linked with HDF5
-          set (LINK_LIBS ${LINK_LIBS} ${HDF5_LIBRARIES})
+          set (H5PL_LINK_LIBS ${H5PL_LINK_LIBS} ${HDF5_LIBRARIES})
           if (HDF5_BUILD_SHARED_LIBS)
             add_definitions (-DH5_BUILT_AS_DYNAMIC_LIB)
           else ()
@@ -195,85 +217,102 @@ macro (HDF5_SUPPORT link_hdf)
           endif ()
         endif ()
         if (USE_SHARED_LIBS AND WIN32)
-          set_property (TARGET hdf5::h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dumpdll")
-          set_property (TARGET hdf5::h5repack PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5repackdll")
+          set_property (TARGET ${HDF5_NAMESPACE}h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dumpdll")
+          set_property (TARGET ${HDF5_NAMESPACE}h5repack PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5repackdll")
         else ()
-          set_property (TARGET hdf5::h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
-          set_property (TARGET hdf5::h5repack PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5repack")
+          set_property (TARGET ${HDF5_NAMESPACE}h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
+          set_property (TARGET ${HDF5_NAMESPACE}h5repack PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5repack")
         endif ()
-        set (HDF5_DUMP_EXECUTABLE $<TARGET_FILE:hdf5::h5dump>)
-        set (HDF5_REPACK_EXECUTABLE $<TARGET_FILE:hdf5::h5repack>)
+        set (H5PL_HDF5_DUMP_EXECUTABLE $<TARGET_FILE:${HDF5_NAMESPACE}h5dump>)
+        set (H5PL_HDF5_REPACK_EXECUTABLE $<TARGET_FILE:${HDF5_NAMESPACE}h5repack>)
       else ()
+        get_filename_component (_LIBRARY_PATH ${HDF5_INCLUDE_DIR} DIRECTORY)
+        set (HDF5_LIBRARY_PATH "${_LIBRARY_PATH}/lib")
         if (USE_SHARED_LIBS AND HDF5_shared_C_FOUND)
-          set (HDF5_LINK_LIBS ${HDF5_LINK_LIBS} ${HDF5_C_SHARED_LIBRARY})
-          set (HDF5_LIBRARY_PATH ${PACKAGE_PREFIX_DIR}/lib)
+          set (H5PL_HDF5_LINK_LIBS ${H5PL_HDF5_LINK_LIBS} ${HDF5_C_SHARED_LIBRARY})
           if (${link_hdf})
             #plugin source needs to be linked with HDF5
-            set (LINK_LIBS ${LINK_LIBS} ${HDF5_C_SHARED_LIBRARY})
+            set (H5PL_LINK_LIBS ${H5PL_LINK_LIBS} ${HDF5_C_SHARED_LIBRARY})
           endif ()
-          set_property (TARGET hdf5::h5dump-shared PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump-shared")
-          set_property (TARGET hdf5::h5repack-shared PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5repack-shared")
         else ()
-          set (HDF5_LINK_LIBS ${HDF5_LINK_LIBS} ${HDF5_C_STATIC_LIBRARY})
+          set (H5PL_HDF5_LINK_LIBS ${H5PL_HDF5_LINK_LIBS} ${HDF5_C_STATIC_LIBRARY})
           if (${link_hdf})
             #plugin source needs to be linked with HDF5
-            set (LINK_LIBS ${LINK_LIBS} ${HDF5_C_STATIC_LIBRARY})
+            set (H5PL_LINK_LIBS ${H5PL_LINK_LIBS} ${HDF5_C_STATIC_LIBRARY})
           endif ()
-          set_property (TARGET hdf5::h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
-          set_property (TARGET hdf5::h5repack PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5repack")
+        endif ()
+        if (HDF5_VERSION VERSION_LESS "1.14.4" AND NOT HDF5_shared_C_FOUND)
+          if (NOT TARGET ${HDF5_NAMESPACE}h5dump-shared)
+            add_executable (${HDF5_NAMESPACE}h5dump-shared IMPORTED)
+          endif ()
+          if (NOT TARGET ${HDF5_NAMESPACE}h5repack-shared)
+            add_executable (${HDF5_NAMESPACE}h5repack-shared IMPORTED)
+          endif ()
+          set (H5PL_HDF5_DUMP_EXECUTABLE $<TARGET_FILE:${HDF5_NAMESPACE}h5dump-shared>)
+          set (H5PL_HDF5_REPACK_EXECUTABLE $<TARGET_FILE:${HDF5_NAMESPACE}h5repack-shared>)
+        else ()
+          if (NOT TARGET ${HDF5_NAMESPACE}h5dump)
+            add_executable (${HDF5_NAMESPACE}h5dump IMPORTED)
+          endif()
+          if (NOT TARGET ${HDF5_NAMESPACE}h5repack)
+            add_executable (${HDF5_NAMESPACE}h5repack IMPORTED)
+          endif()
+          set (H5PL_HDF5_DUMP_EXECUTABLE $<TARGET_FILE:${HDF5_NAMESPACE}h5dump>)
+          set (H5PL_HDF5_REPACK_EXECUTABLE $<TARGET_FILE:${HDF5_NAMESPACE}h5repack>)
+        endif()
+      endif ()
+      # Determine if a threading package is available on this system
+      if (HDF5_ENABLE_THREADS)
+        find_package (Threads)
+        if (NOT Threads_FOUND)
+          message (FATAL_ERROR " **** thread support requires C11 threads, Win32 threads or Pthreads **** ")
         endif ()
       endif ()
     else ()
       find_package (HDF5) # Legacy find
       #Legacy find_package does not set HDF5_TOOLS_DIR, so we set it here
-      set(HDF5_TOOLS_DIR ${HDF5_LIBRARY_DIRS}/../bin)
+      set (HDF5_TOOLS_DIR ${HDF5_LIBRARY_DIRS}/../bin)
       #Legacy find_package does not set HDF5_BUILD_SHARED_LIBS, so we set it here
       if (USE_SHARED_LIBS AND EXISTS "${HDF5_LIBRARY_DIRS}/libhdf5.so")
         set (HDF5_BUILD_SHARED_LIBS 1)
       else ()
         set (HDF5_BUILD_SHARED_LIBS 0)
       endif ()
-      set (HDF5_LINK_LIBS ${HDF5_LINK_LIBS} ${HDF5_LIBRARIES})
+      set (H5PL_HDF5_LINK_LIBS ${H5PL_HDF5_LINK_LIBS} ${HDF5_LIBRARIES})
       if (${link_hdf})
         #plugin source needs to be linked with HDF5
-        set (LINK_LIBS ${LINK_LIBS} ${HDF5_LIBRARIES})
+        set (H5PL_LINK_LIBS ${H5PL_LINK_LIBS} ${HDF5_LIBRARIES})
       endif ()
-      add_executable (hdf5::h5dump IMPORTED)
-      add_executable (hdf5::h5repack IMPORTED)
-      set_property (TARGET hdf5::h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
-      set_property (TARGET hdf5::h5repack PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5repack")
-      set (HDF5_DUMP_EXECUTABLE $<TARGET_FILE:hdf5::h5dump>)
-      set (HDF5_REPACK_EXECUTABLE $<TARGET_FILE:hdf5::h5repack>)
+      add_executable (${HDF5_NAMESPACE}h5dump IMPORTED)
+      set_property (TARGET ${HDF5_NAMESPACE}h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
+      set (H5PL_HDF5_DUMP_EXECUTABLE $<TARGET_FILE:${HDF5_NAMESPACE}h5dump>)
+      add_executable (${HDF5_NAMESPACE}h5repack IMPORTED)
+      set_property (TARGET ${HDF5_NAMESPACE}h5repack PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5repack")
+      set (H5PL_HDF5_REPACK_EXECUTABLE $<TARGET_FILE:${HDF5_NAMESPACE}h5repack>)
     endif ()
 
     set (HDF5_PACKAGE_NAME ${SEARCH_PACKAGE_NAME})
 
     if (HDF5_FOUND)
-      set (HDF5_HAVE_H5PUBCONF_H 1)
-      set (HDF5_HAVE_HDF5 1)
-      set (HDF5_HDF5_HEADER "h5pubconf.h")
-      set (HDF5_INCLUDE_DIRS ${HDF5_INCLUDE_DIR})
-      message (STATUS "HDF5 found: INC=${HDF5_INCLUDE_DIR} TOOLS=${HDF5_TOOLS_DIR}")
+      set (H5PL_HDF5_INCLUDE_DIRS ${HDF5_INCLUDE_DIR})
+      set (H5PL_HDF5_HAVE_H5PUBCONF_H 1)
+      set (H5PL_HDF5_HAVE_HDF5 1)
+      set (H5PL_HDF5_HEADER "h5pubconf.h")
+      message (STATUS "HDF5-${HDF5_VERSION_STRING} found: INC=${HDF5_INCLUDE_DIR} TOOLS=${HDF5_TOOLS_DIR}")
     else ()
       message (FATAL_ERROR " HDF5 is Required for plugin library")
     endif ()
   else ()
     # This project is being called from within another and HDF5 is already configured
-    set (HDF5_HAVE_H5PUBCONF_H 1)
-    set (HDF5_HAVE_HDF5 1)
+    set (H5PL_HDF5_HAVE_H5PUBCONF_H 1)
+    set (H5PL_HDF5_HAVE_HDF5 1)
     if (${link_hdf})
       #plugin source needs to be linked with HDF5
-      set (LINK_LIBS ${LINK_LIBS} ${HDF5_LINK_LIBS})
+      set (H5PL_LINK_LIBS ${H5PL_LINK_LIBS} ${H5PL_HDF5_LINK_LIBS})
     endif ()
+    set (USE_SHARED_LIBS ON CACHE BOOL "Use Shared Libraries" FORCE)
   endif ()
-  set (H5PL_INCLUDE_DIRS ${HDF5_INCLUDE_DIR})
-  message (STATUS "HDF5 link libs: ${HDF5_LINK_LIBS} Includes: ${H5PL_INCLUDE_DIRS}")
-
-  if (USE_SHARED_LIBS)
-    set (H5_LIB_TYPE SHARED)
-  else ()
-    set (H5_LIB_TYPE STATIC)
-  endif ()
+  message (STATUS "HDF5 link libs: ${H5PL_LINK_LIBS} Includes: ${H5PL_HDF5_INCLUDE_DIRS}")
 endmacro ()
 
 macro (INSTALL_SUPPORT varname)
@@ -300,7 +339,7 @@ macro (INSTALL_SUPPORT varname)
           FILES
               ${${PLUGIN_PACKAGE_NAME}_BINARY_DIR}/H5PL_Examples.cmake
               ${${PLUGIN_PACKAGE_NAME}_RESOURCES_DIR}/CTestScript.cmake
-              ${${PLUGIN_PACKAGE_NAME}_RESOURCES_DIR}/HDFoptions.cmake
+              ${${PLUGIN_PACKAGE_NAME}_RESOURCES_DIR}/HDFPLoptions.cmake
           DESTINATION ${${PLUGIN_PACKAGE_NAME}_INSTALL_DATA_DIR}
           COMPONENT hdfdocuments
       )
@@ -321,12 +360,19 @@ macro (INSTALL_SUPPORT varname)
     PLUGIN_README_PROPERTIES (${PLUGIN_PACKAGE_NAME})
 
     #-----------------------------------------------------------------------------
+    # Configure the COPYING.txt file for the windows binary package
+    #-----------------------------------------------------------------------------
+    if (WIN32)
+      configure_file (${CMAKE_SOURCE_DIR}/COPYING ${CMAKE_BINARY_DIR}/COPYING.txt @ONLY)
+    endif ()
+
+    #-----------------------------------------------------------------------------
     # Add Document File(s) to CMake Install
     #-----------------------------------------------------------------------------
     install (
         FILES
             ${${PLUGIN_PACKAGE_NAME}_SOURCE_DIR}/docs/PluginLibraries.txt
-        DESTINATION ${${PLUGIN_PACKAGE_NAME}_INSTALL_DATA_DIR}
+        DESTINATION ${${PLUGIN_PACKAGE_NAME}_INSTALL_DOC_DIR}
         COMPONENT hdfdocuments
     )
 
@@ -363,17 +409,17 @@ macro (INSTALL_SUPPORT varname)
     if (NOT ${PLUGIN_PACKAGE_NAME}_EXTERNALLY_CONFIGURED)
       set (CPACK_PACKAGE_VENDOR "HDF_Group")
       set (CPACK_PACKAGE_NAME "${${PLUGIN_PACKAGE_NAME}_PACKAGE_NAME}")
-      if (CDASH_LOCAL)
-        set (CPACK_PACKAGE_VERSION "${${PLUGIN_PACKAGE_NAME}_PACKAGE_VERSION}")
-      else ()
+      if (NOT WIN32 OR ${PLUGIN_PACKAGE_NAME}_VERS_SUBRELEASE MATCHES "^[0-9]+$")
         set (CPACK_PACKAGE_VERSION "${${PLUGIN_PACKAGE_NAME}_PACKAGE_VERSION_STRING}")
+      else ()
+        set (CPACK_PACKAGE_VERSION "${${PLUGIN_PACKAGE_NAME}_PACKAGE_VERSION}")
       endif ()
       set (CPACK_PACKAGE_VERSION_MAJOR "${${PLUGIN_PACKAGE_NAME}_PACKAGE_VERSION_MAJOR}")
       set (CPACK_PACKAGE_VERSION_MINOR "${${PLUGIN_PACKAGE_NAME}_PACKAGE_VERSION_MINOR}")
       set (CPACK_PACKAGE_VERSION_PATCH "")
-      #set (CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
-      set (CPACK_PACKAGE_DESCRIPTION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/README.txt")
-      set (CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.txt")
+      set (CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/COPYING")
+      set (CPACK_PACKAGE_DESCRIPTION_FILE "${CMAKE_BINARY_DIR}/README.txt")
+      set (CPACK_RESOURCE_FILE_README "${CMAKE_BINARY_DIR}/README.txt")
       set (CPACK_PACKAGE_RELOCATABLE TRUE)
       set (CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PLUGIN_NAME} Installation")
       if (H5PL_OVERRIDE_VERSION)
@@ -381,6 +427,11 @@ macro (INSTALL_SUPPORT varname)
         set (CPACK_PACKAGE_INSTALL_DIRECTORY "${CPACK_PACKAGE_VENDOR}/${PLUGIN_HDF5_PACKAGE_NAME}/${H5PL_OVERRIDE_VERSION}")
       else ()
         set (CPACK_PACKAGE_INSTALL_DIRECTORY "${CPACK_PACKAGE_VENDOR}/${CPACK_PACKAGE_NAME}/${CPACK_PACKAGE_VERSION}")
+      endif ()
+
+      set (CPACK_ORIG_SOURCE_DIR ${CMAKE_SOURCE_DIR})
+      if ("$ENV{BINSIGN}" STREQUAL "exists")
+        set (CPACK_PRE_BUILD_SCRIPTS ${CMAKE_SOURCE_DIR}/config/cmake/SignPackageFiles.cmake)
       endif ()
 
       set (CPACK_GENERATOR "TGZ")
@@ -414,8 +465,8 @@ macro (INSTALL_SUPPORT varname)
         endif ()
         #  WiX variables
         set (CPACK_WIX_UNINSTALL "1")
-        set (CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/README.txt")
-#        set(CPACK_WIX_PRODUCT_ICON "${${PLUGIN_PACKAGE_NAME}_RESOURCES_DIR}\\\\${PLUGIN_PACKAGE_NAME}.ico")
+        set (CPACK_RESOURCE_FILE_LICENSE "${CMAKE_BINARY_DIR}/COPYING.txt")
+#        set (CPACK_WIX_PRODUCT_ICON "${${PLUGIN_PACKAGE_NAME}_RESOURCES_DIR}\\\\${PLUGIN_PACKAGE_NAME}.ico")
       elseif (APPLE)
         list (APPEND CPACK_GENERATOR "STGZ")
         list (APPEND CPACK_GENERATOR "DragNDrop")
@@ -465,13 +516,45 @@ macro (INSTALL_SUPPORT varname)
 
         set (CPACK_DEBIAN_PACKAGE_SECTION "Libraries")
         set (CPACK_DEBIAN_PACKAGE_MAINTAINER "${${PLUGIN_PACKAGE_NAME}_PACKAGE_BUGREPORT}")
+    
+        find_program (DPKGSHLIB_EXE dpkg-shlibdeps)
+        if (DPKGSHLIB_EXE)
+          list (APPEND CPACK_GENERATOR "DEB")
+          set (CPACK_DEBIAN_PACKAGE_SECTION "Libraries")
+          set (CPACK_DEBIAN_PACKAGE_MAINTAINER "${H5PL_PACKAGE_BUGREPORT}")
+        endif ()
+    
+        find_program (RPMBUILD_EXE rpmbuild)
+        if (RPMBUILD_EXE)
+          list (APPEND CPACK_GENERATOR "RPM")
+          set (CPACK_RPM_PACKAGE_RELEASE "1")
+          set (CPACK_RPM_PACKAGE_RELEASE_DIST ON)
+          set (CPACK_RPM_COMPONENT_INSTALL ON)
+          set (CPACK_RPM_PACKAGE_RELOCATABLE ON)
+          set (CPACK_RPM_FILE_NAME "RPM-DEFAULT")
+          set (CPACK_RPM_PACKAGE_NAME "${CPACK_PACKAGE_NAME}")
+          set (CPACK_RPM_PACKAGE_VERSION "${CPACK_PACKAGE_VERSION}")
+          set (CPACK_RPM_PACKAGE_VENDOR "${CPACK_PACKAGE_VENDOR}")
+          set (CPACK_RPM_PACKAGE_LICENSE "BSD-style")
+          set (CPACK_RPM_PACKAGE_GROUP "Development/Libraries")
+          set (CPACK_RPM_PACKAGE_URL "${H5PL_PACKAGE_URL}")
+          set (CPACK_RPM_PACKAGE_SUMMARY "HDF5 Plugins are a suite of filters supporting registered compression libraries.")
+          set (CPACK_RPM_PACKAGE_DESCRIPTION
+        "The HDF5 technology suite includes:
 
-#          list (APPEND CPACK_GENERATOR "RPM")
-        set (CPACK_RPM_PACKAGE_RELEASE "1")
-        set (CPACK_RPM_COMPONENT_INSTALL ON)
-        set (CPACK_RPM_PACKAGE_RELOCATABLE ON)
+    * A versatile data model that can represent very complex data objects and a wide variety of metadata.
+
+    * A completely portable file format with no limit on the number or size of data objects in the collection.
+
+    * A software library that runs on a range of computational platforms, from laptops to massively parallel systems, and implements a high-level API with C, C++, Fortran 90, and Java interfaces.
+
+    * A rich set of integrated performance features that allow for access time and storage space optimizations.
+
+The HDF5 data model, file format, API, library, and tools are open and distributed without charge.
+"
+        )
+        endif ()
       endif ()
-
       set (CPACK_INSTALL_CMAKE_PROJECTS "${CPACK_INSTALL_CMAKE_PROJECTS};${${PLUGIN_PACKAGE_NAME}_BINARY_DIR};${PLUGIN_NAME};ALL;/")
       set (CPACK_ALL_INSTALL_TYPES Full User)
       set (CPACK_INSTALL_TYPE_FULL_DISPLAY_NAME "Everything")

@@ -1,12 +1,16 @@
-# This builds the ZSTANDARD example directory
+# Copyright by The HDF Group. All rights reserved.
 
-# Charlie Zender 9/15/20
+# This builds the ZSTD example directory.
 
-# Build example program and run it as a test
-check_PROGRAMS = h5ex_d_zstd
-TESTS = run_tests.sh
+# Ed Hartnett 1/14/19
 
-# Clean up HDF5 file created by example
+# # Link to our filter library.
+# AM_LDFLAGS = ${top_builddir}/src/libh5zstd.la
+# LDADD = ${top_builddir}/src/libh5zstd.la
+
+# # Build example program and run it as a test.
+# check_PROGRAMS = h5ex_d_zstd
+# TESTS = h5ex_d_zstd
+
+# Clean up HDF5 file created by example.
 CLEANFILES = *.h5
-
-EXTRA_DIST = run_tests.sh

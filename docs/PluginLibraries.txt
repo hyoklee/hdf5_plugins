@@ -2,7 +2,7 @@ The Compression Plugin Project
 ==============================
 
 The HDF Group Registered Third-Party Filters (Compression) webpage:
-        https://support.hdfgroup.org/services/contributions.html
+        https://github.com/HDFGroup/hdf5_plugins/blob/master/docs/RegisteredFilterPlugins.md
 
 This is a list of filters included into the Compression Plugin Library
     and some parameter settings pulled from the corresponding filter
@@ -153,7 +153,7 @@ Contact Information:
     Email: faltet at pytables dot org
 
 --------------------------------------------
-Compression Library Included: c-blosc version 1.13.1
+Compression Library Included: c-blosc version 1.21.0
 
 Plugin cd_value option
 --------------------------------------------
@@ -358,6 +358,70 @@ Accuracy mode, 3 floating point high/low interger values
 
 Default h5repack parameter: UD=32013,1,0,0
 Accuracy 0.001 mode:        UD=32013,0,6,3,0,3539053052,1062232653,0,0
+.................................
+
+Zstandard Filter
+=================================
+Filter ID: 32015
+
+Filter Description:
+  zstd, short for Zstandard, is a fast lossless compression algorithm, targeting
+  real-time compression scenarios at zlib-level and better compression ratios.
+  The zstd compression library provides in-memory compression and decompression
+  functions.
+
+Link to the compression library:
+    https://github.com/facebook/zstd
+
+--------------------------------------------
+Compression Library Included: zstd version 1.5.2
+
+Plugin cd_value option
+--------------------------------------------
+This has 1 optional value;
+    compression level: default, 3
+  The library supports regular compression levels from 1 up to ZSTD_maxCLevel(),
+  which is currently 22. Levels >= 20, labeled `--ultra`, should be used with
+  caution, as they require more memory. The library also offers negative
+  compression levels, which extend the range of speed vs. ratio preferences.
+  The lower the level, the faster the speed (at the cost of compression).
+
+Default h5repack parameter: UD=32015,0,0
+.................................
+
+SZ3 Filter
+=================================
+Filter ID: 32024
+
+Filter Description:
+  SZ3 is a modular error-bounded lossy compression framework for scientific
+  datasets. It compresses float, double and 1, 2, 4 or 8-byte integer
+  datasets in host byte order, with chunks of up to 4 dimensions longer
+  than 1, within a user-set error bound (absolute, relative, PSNR or L2 norm).
+
+  The filter source is H5Z-SZ3, maintained in the SZ3 repository; the plugin
+  is built by SZ3's own CMake from the SZ3 source in SZ3/SZ3 (git subtree),
+  with the Zstd library bundled in SZ3.
+
+Link to the filter:
+    https://github.com/szcompressor/SZ3/tree/master/tools/H5Z-SZ3
+
+Link to the compression library:
+    https://github.com/szcompressor/SZ3
+
+--------------------------------------------
+Compression Library Included: SZ3 version 3.4.0 (upstream master db2eca3, after v3.4.0)
+
+Plugin cd_value option
+--------------------------------------------
+cd_values[0] is the SZ3 data format version, (major << 24) | (minor << 16) |
+(patch << 8), followed by the SZ3 configuration serialized by SZ3. Without
+cd_values the filter uses SZ3's default settings: the ALGO_INTERP_LORENZO
+algorithm with an absolute error bound of 1e-3. Use H5Pset_sz3() from the
+H5Z-SZ3 library, or cdvalueHelper from SZ3, to produce cd_values for other
+settings. Decompression reads the settings from the compressed data.
+
+Default h5repack parameter: UD=32024,0
 .................................
 
 

@@ -1,32 +1,24 @@
 #! /bin/sh
 #
 # Copyright by The HDF Group.
-# Copyright by the Board of Trustees of the University of Illinois.
 # All rights reserved.
 #
 # This file is part of HDF5.  The full HDF5 copyright notice, including
 # terms governing use, modification, and redistribution, is contained in
-# the files COPYING and Copyright.html.  COPYING can be found at the root
-# of the source code distribution tree; Copyright.html can be found at the
-# root level of an installed copy of the electronic HDF5 document set and
-# is linked from the top-level documents page.  It can also be found at
-# http://hdfgroup.org/HDF5/doc/Copyright.html.  If you do not have
-# access to either file, you may request a copy from help@hdfgroup.org.
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
 
-# This file is to test BSHUF filter created with the CMake process via Spack.
+# This file is for use of h5cc created with the autotools process
+# HDF5_HOME is expected to be set
 
 srcdir=..
 builddir=.
 verbose=yes
 nerrors=0
 
-# Set SPACK_HOME. Modify this.
-SPACK_HOME=/scr/hyoklee/src/spack-hyoklee
-
-# Please do not change the rest.
-. $SPACK_HOME/share/spack/setup-env.sh
-spack load hdf5-cmake
-HDF5_HOME="`$SPACK_HOME/bin/spack find --paths hdf5-cmake | tail  -1 | cut -d' ' -f 3-`"
+# HDF5 compile commands, assuming they are in your $PATH.
 H5CC=$HDF5_HOME/bin/h5cc
 LD_LIBRARY_PATH=$HDF5_HOME/lib
 export LD_LIBRARY_PATH
@@ -39,12 +31,12 @@ if ! test -f $H5CC; then
 fi
 
 case $H5CC in
-*/*)    H5DUMP=`echo $H5CC | sed -e 's/\/[^/]*$/\/h5dump-shared/'`;
-        test -x $H5DUMP || H5DUMP=h5dump-shared;
-        H5REPACK=`echo $H5CC | sed -e 's/\/[^/]*$/\/h5repack-shared/'`;
-        test -x $H5REPACK || H5REPACK=h5repack-shared;;
-*)      H5DUMP=h5dump-shared;
-        H5REPACK=h5repack-shared;;
+*/*)    H5DUMP=`echo $H5CC | sed -e 's/\/[^/]*$/\/h5dump/'`;
+        test -x $H5DUMP || H5DUMP=h5dump;
+        H5REPACK=`echo $H5CC | sed -e 's/\/[^/]*$/\/h5repack/'`;
+        test -x $H5REPACK || H5REPACK=h5repack;;
+*)      H5DUMP=h5dump;
+        H5REPACK=h5repack;;
 esac
 
 # Shell commands used in Makefiles
@@ -63,7 +55,7 @@ ENVCMD="env HDF5_PLUGIN_PATH=$LD_LIBRARY_PATH/plugin"
 TESTDIR=$builddir
 
 
-$H5CC $srcdir/h5ex_d_bshuf.c -o h5ex_d_bshuf
+$H5CC -shlib $srcdir/h5ex_d_bshuf.c -o h5ex_d_bshuf
 
 SRC_TESTFILES="$srcdir/testfiles"
 LIST_TEST_FILES="
@@ -209,7 +201,7 @@ REPACKTEST()
     # Run test.
     TESTING H5REPACK $@
     (
-        $ENVCMD $H5REPACK "$@" "$infile" "$outfile"
+        $ENVCMD $H5REPACK "$@" "out-$infile" "out-$outfile"
     ) >$actual 2>$actual_err
     RET=$?
     STDOUT_FILTER $actual
@@ -256,9 +248,9 @@ EXETEST h5ex_d_bshuf h5ex_d_bshuf.tst
 
 DUMPTEST h5ex_d_bshuf.ddl h5ex_d_bshuf.h5
 
-REPACKTEST h5repack_layout.h5 ud_convert.h5repack_layout.h5 -v -f UD=32008,1,3,0,0,0 -l CHUNK=4x8
+REPACKTEST h5repack_layout.h5 out-ud_convert.h5repack_layout.h5 -v -f UD=32008,0,3,0,0,0 -l CHUNK=4x8
 
-DUMPTEST h5repack_layout.h5-ud_convert.ddl -pH ud_convert.h5repack_layout.h5
+DUMPTEST h5repack_layout.h5-ud_convert.ddl -pH out-ud_convert.h5repack_layout.h5
 
 #rm -f ud_convert.h5repack_layout.h5
 

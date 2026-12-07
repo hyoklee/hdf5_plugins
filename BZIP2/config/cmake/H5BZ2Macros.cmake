@@ -1,74 +1,57 @@
+#
+# Copyright by The HDF Group.
+# All rights reserved.
+#
+# This file is part of HDF5.  The full HDF5 copyright notice, including
+# terms governing use, modification, and redistribution, is contained in
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
+#
+
+include (FetchContent)
 #-------------------------------------------------------------------------------
-macro (EXTERNAL_BZ2_LIBRARY compress_type libtype)
-  if (${libtype} MATCHES "SHARED")
-    set (BUILD_EXT_SHARED_LIBS "ON")
-  else ()
-    set (BUILD_EXT_SHARED_LIBS "OFF")
-  endif ()
+macro (EXTERNAL_BZ2_LIBRARY compress_type)
   if (${compress_type} MATCHES "GIT")
-    EXTERNALPROJECT_ADD (BZ2
+    FetchContent_Declare (BZ2
         GIT_REPOSITORY ${BZ2_URL}
         GIT_TAG ${BZ2_BRANCH}
-        INSTALL_COMMAND ""
-        CMAKE_ARGS
-            -DBUILD_SHARED_LIBS:BOOL=${BUILD_EXT_SHARED_LIBS}
-            -DBZ2_PACKAGE_EXT:STRING=${BZ2_PACKAGE_EXT}
-            -DBZ2_EXTERNALLY_CONFIGURED:BOOL=OFF
-            -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
-            -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_INSTALL_PREFIX}
-            -DCMAKE_RUNTIME_OUTPUT_DIRECTORY:PATH=${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
-            -DCMAKE_LIBRARY_OUTPUT_DIRECTORY:PATH=${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
-            -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY:PATH=${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}
-            -DCMAKE_PDB_OUTPUT_DIRECTORY:PATH=${CMAKE_PDB_OUTPUT_DIRECTORY}
-            -DCMAKE_ANSI_CFLAGS:STRING=${CMAKE_ANSI_CFLAGS}
-            -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON
-            -DCMAKE_TOOLCHAIN_FILE:STRING=${CMAKE_TOOLCHAIN_FILE}
+        PATCH_COMMAND ${CMAKE_COMMAND} -E copy
+            ${H5BZ2_SOURCE_DIR}/config/CMakeLists.txt
+            <SOURCE_DIR>/CMakeLists.txt
     )
   elseif (${compress_type} MATCHES "TGZ")
-    EXTERNALPROJECT_ADD (BZ2
+    FetchContent_Declare (BZ2
         URL ${BZ2_URL}
-        URL_MD5 ""
-        INSTALL_COMMAND ""
-        CMAKE_ARGS
-            -DBUILD_SHARED_LIBS:BOOL=${BUILD_EXT_SHARED_LIBS}
-            -DBZ2_PACKAGE_EXT:STRING=${BZ2_PACKAGE_EXT}
-            -DBZ2_EXTERNALLY_CONFIGURED:BOOL=OFF
-            -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
-            -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_INSTALL_PREFIX}
-            -DCMAKE_RUNTIME_OUTPUT_DIRECTORY:PATH=${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
-            -DCMAKE_LIBRARY_OUTPUT_DIRECTORY:PATH=${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
-            -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY:PATH=${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}
-            -DCMAKE_PDB_OUTPUT_DIRECTORY:PATH=${CMAKE_PDB_OUTPUT_DIRECTORY}
-            -DCMAKE_ANSI_CFLAGS:STRING=${CMAKE_ANSI_CFLAGS}
-            -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON
-            -DCMAKE_TOOLCHAIN_FILE:STRING=${CMAKE_TOOLCHAIN_FILE}
+        URL_HASH ""
+        PATCH_COMMAND ${CMAKE_COMMAND} -E copy
+            ${H5BZ2_SOURCE_DIR}/config/CMakeLists.txt
+            <SOURCE_DIR>/CMakeLists.txt
     )
   endif ()
-  externalproject_get_property (BZ2 BINARY_DIR SOURCE_DIR)
 
-  # Create imported target BZ2
-  add_library (bz2 ${libtype} IMPORTED)
-  HDF_IMPORT_SET_LIB_OPTIONS (bz2 "bz2" ${libtype} "")
-  add_dependencies (bz2 BZ2)
+  # Store the old value of the 'BUILD_SHARED_LIBS'
+  set (BUILD_SHARED_LIBS_OLD ${BUILD_SHARED_LIBS})
+  # Make subproject to use 'BUILD_SHARED_LIBS=OFF' setting.
+  set (BUILD_SHARED_LIBS OFF CACHE INTERNAL "Build SHARED libraries" FORCE)
+  # Store the old value of the 'H5PL_BUILD_TESTING'
+  set (H5PL_BUILD_TESTING_OLD ${H5PL_BUILD_TESTING})
+  # Make subproject to use 'H5PL_BUILD_TESTING=OFF' setting.
+  set (H5PL_BUILD_TESTING OFF CACHE INTERNAL "Build Unit Testing" FORCE)
+
+  FetchContent_MakeAvailable(BZ2)
+  # Restore the old value of the parameter
+  set (H5PL_BUILD_TESTING ${H5PL_BUILD_TESTING_OLD} CACHE BOOL "Build Unit Testing" FORCE)
+  # Restore the old value of the parameter
+  set (BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS_OLD} CACHE BOOL "Type of libraries to build" FORCE)
 
 #  include (${BINARY_DIR}/BZ2-targets.cmake)
-  set (BZ2_LIBRARY "bz2")
+  set (BZ2_LIBRARY "bz2-static")
 
-  set (BZ2_INCLUDE_DIR_GEN "${BINARY_DIR}")
-  set (BZ2_INCLUDE_DIR "${SOURCE_DIR}/src")
+  set (BZ2_INCLUDE_DIR_GEN "${bz2_BINARY_DIR}")
+  set (BZ2_INCLUDE_DIR "${bz2_SOURCE_DIR}")
   set (BZ2_FOUND 1)
   set (BZ2_LIBRARIES ${BZ2_LIBRARY})
   set (BZ2_INCLUDE_DIRS ${BZ2_INCLUDE_DIR_GEN} ${BZ2_INCLUDE_DIR})
-endmacro ()
-
-#-------------------------------------------------------------------------------
-macro (PACKAGE_BZ2_LIBRARY compress_type)
-  add_custom_target (BZ2-GenHeader-Copy ALL
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different ${BZ2_INCLUDE_DIR}/bzlib.h ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
-      COMMENT "Copying ${BZ2_INCLUDE_DIR}/bzlib.h to ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/"
-  )
-  set (EXTERNAL_HEADER_LIST ${EXTERNAL_HEADER_LIST} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/bzlib.h)
-  if (${compress_type} MATCHES "GIT" OR ${compress_type} MATCHES "TGZ")
-    add_dependencies (BZ2-GenHeader-Copy bz2)
-  endif ()
 endmacro ()

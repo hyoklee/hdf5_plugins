@@ -3,7 +3,7 @@
  *
  * This file is part of Bitshuffle
  * Author: Kiyoshi Masui <kiyo@physics.ubc.ca>
- * Website: http://www.github.com/kiyo-masui/bitshuffle
+ * Website: https://www.github.com/kiyo-masui/bitshuffle
  * Created: 2014
  *
  * See LICENSE file for details about copyright and rights to use.
@@ -19,36 +19,35 @@
  *      -11   : Missing SSE.
  *      -12   : Missing AVX.
  *      -13   : Missing Arm Neon.
+ *      -14   : Missing AVX512.
  *      -80   : Input size not a multiple of 8.
  *      -81   : block_size not multiple of 8.
  *      -91   : Decompression error, wrong number of bytes processed.
  *      -1YYY : Error internal to compression routine with error code -YYY.
  */
 
-
 #ifndef BITSHUFFLE_CORE_H
 #define BITSHUFFLE_CORE_H
 
 // We assume GNU g++ defining `__cplusplus` has stdint.h
-#if (defined (__STDC_VERSION__) && __STDC_VERSION__ >= 199900L) || defined(__cplusplus)
+#if (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199900L) || defined(__cplusplus)
 #include <stdint.h>
 #else
-  typedef unsigned char       uint8_t;
-  typedef unsigned short      uint16_t;
-  typedef unsigned int        uint32_t;
-  typedef   signed int        int32_t;
-  typedef unsigned long long  uint64_t;
-  typedef long long           int64_t;
+typedef unsigned char      uint8_t;
+typedef unsigned short     uint16_t;
+typedef unsigned int       uint32_t;
+typedef signed int         int32_t;
+typedef unsigned long long uint64_t;
+typedef long long          int64_t;
 #endif
 
 #include <stdlib.h>
 
-
 // These are usually set in the setup.py.
 #ifndef BSHUF_VERSION_MAJOR
 #define BSHUF_VERSION_MAJOR 0
-#define BSHUF_VERSION_MINOR 3
-#define BSHUF_VERSION_POINT 5
+#define BSHUF_VERSION_MINOR 4
+#define BSHUF_VERSION_POINT 0
 #endif
 
 #ifdef __cplusplus
@@ -66,6 +65,16 @@ extern "C" {
  */
 int bshuf_using_SSE2(void);
 
+/* ---- bshuf_using_NEON ----
+ *
+ * Whether routines where compiled with the NEON instruction set.
+ *
+ * Returns
+ * -------
+ *  1 if using NEON, 0 otherwise.
+ *
+ */
+int bshuf_using_NEON(void);
 
 /* ---- bshuf_using_AVX2 ----
  *
@@ -78,6 +87,16 @@ int bshuf_using_SSE2(void);
  */
 int bshuf_using_AVX2(void);
 
+/* ---- bshuf_using_AVX512 ----
+ *
+ * Whether routines where compiled with the AVX512 instruction set.
+ *
+ * Returns
+ * -------
+ *  1 if using AVX512, 0 otherwise.
+ *
+ */
+int bshuf_using_AVX512(void);
 
 /* ---- bshuf_default_block_size ----
  *
@@ -96,7 +115,6 @@ int bshuf_using_AVX2(void);
  *
  */
 size_t bshuf_default_block_size(const size_t elem_size);
-
 
 /* ---- bshuf_bitshuffle ----
  *
@@ -119,9 +137,8 @@ size_t bshuf_default_block_size(const size_t elem_size);
  *  number of bytes processed, negative error-code if failed.
  *
  */
-int64_t bshuf_bitshuffle(const void* in, void* out, const size_t size,
-        const size_t elem_size, size_t block_size);
-
+int64_t bshuf_bitshuffle(const void *in, void *out, const size_t size, const size_t elem_size,
+                         size_t block_size);
 
 /* ---- bshuf_bitunshuffle ----
  *
@@ -147,11 +164,11 @@ int64_t bshuf_bitshuffle(const void* in, void* out, const size_t size,
  *  number of bytes processed, negative error-code if failed.
  *
  */
-int64_t bshuf_bitunshuffle(const void* in, void* out, const size_t size,
-        const size_t elem_size, size_t block_size);
+int64_t bshuf_bitunshuffle(const void *in, void *out, const size_t size, const size_t elem_size,
+                           size_t block_size);
 
 #ifdef __cplusplus
 } // extern "C"
 #endif
 
-#endif  // BITSHUFFLE_CORE_H
+#endif // BITSHUFFLE_CORE_H

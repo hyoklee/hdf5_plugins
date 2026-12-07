@@ -1,3 +1,14 @@
+#
+# Copyright by The HDF Group.
+# All rights reserved.
+#
+# This file is part of HDF5.  The full HDF5 copyright notice, including
+# terms governing use, modification, and redistribution, is contained in
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
+#
 #-----------------------------------------------------------------------------
 # h5blosc Config file for compiling against h5blosc build directory
 #-----------------------------------------------------------------------------
@@ -33,7 +44,7 @@ set (${H5BLOSC_PACKAGE_NAME}_VERSION_MINOR  @H5BLOSC_VERSION_MINOR@)
 # project which has already built h5blosc as a subproject
 #-----------------------------------------------------------------------------
 if (NOT TARGET "@H5BLOSC_PACKAGE@")
-  include (@PACKAGE_SHARE_INSTALL_DIR@/@H5BLOSC_PACKAGE@/@H5BLOSC_PACKAGE@@H5BLOSC_PACKAGE_EXT@-targets.cmake)
+  include (@PACKAGE_SHARE_INSTALL_DIR@/@H5BLOSC_PACKAGE@@H5BLOSC_PACKAGE_EXT@-targets.cmake)
   set (H5BLOSC_LIBRARIES "@H5BLOSC_LIBRARIES_TO_EXPORT@")
 endif ()
 

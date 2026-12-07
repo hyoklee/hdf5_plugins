@@ -1,17 +1,14 @@
 #! /bin/sh
 #
 # Copyright by The HDF Group.
-# Copyright by the Board of Trustees of the University of Illinois.
 # All rights reserved.
 #
 # This file is part of HDF5.  The full HDF5 copyright notice, including
 # terms governing use, modification, and redistribution, is contained in
-# the files COPYING and Copyright.html.  COPYING can be found at the root
-# of the source code distribution tree; Copyright.html can be found at the
-# root level of an installed copy of the electronic HDF5 document set and
-# is linked from the top-level documents page.  It can also be found at
-# http://hdfgroup.org/HDF5/doc/Copyright.html.  If you do not have
-# access to either file, you may request a copy from help@hdfgroup.org.
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
 
 # This file is for use of h5cc created with the autotools process
 # HDF5_HOME is expected to be set
@@ -58,7 +55,7 @@ ENVCMD="env HDF5_PLUGIN_PATH=$LD_LIBRARY_PATH/plugin"
 TESTDIR=$builddir
 
 
-$H5CC $srcdir/h5ex_d_jpeg.c -o h5ex_d_jpeg
+$H5CC -shlib $srcdir/h5ex_d_jpeg.c -o h5ex_d_jpeg
 
 SRC_TESTFILES="$srcdir/testfiles"
 LIST_TEST_FILES="
@@ -251,9 +248,9 @@ EXETEST h5ex_d_jpeg h5ex_d_jpeg.tst
 
 DUMPTEST h5ex_d_jpeg.ddl h5ex_d_jpeg.h5
 
-REPACKTEST h5repack_layout.h5 ud_convert.h5repack_layout.h5 -v -f UD=32019,1,4,100,40,20,0
+REPACKTEST h5repack_layout.h5 out-ud_convert.h5repack_layout.h5 -v -f UD=307,0,1,9
 
-DUMPTEST h5repack_layout.h5-ud_convert.ddl -pH ud_convert.h5repack_layout.h5
+DUMPTEST h5repack_layout.h5-ud_convert.ddl -pH out-ud_convert.h5repack_layout.h5
 
 #rm -f ud_convert.h5repack_layout.h5
 

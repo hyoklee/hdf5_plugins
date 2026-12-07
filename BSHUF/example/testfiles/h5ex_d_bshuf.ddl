@@ -5,13 +5,13 @@ GROUP "/" {
       DATASPACE  SIMPLE { ( 32, 64 ) / ( 32, 64 ) }
       STORAGE_LAYOUT {
          CHUNKED ( 4, 8 )
-         SIZE 8192 (1.000:1 COMPRESSION)
+         SIZE XXX (1.XXXX:1 COMPRESSION)
       }
       FILTERS {
          USER_DEFINED_FILTER {
             FILTER_ID 32008
             COMMENT bitshuffle; see https://github.com/kiyo-masui/bitshuffle
-            PARAMS { 0 3 4 0 0 0 }
+            PARAMS { 0 4 4 0 0 0 }
          }
       }
       FILLVALUE {

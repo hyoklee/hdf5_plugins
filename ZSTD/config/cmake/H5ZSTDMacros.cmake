@@ -1,74 +1,74 @@
+#
+# Copyright by The HDF Group.
+# All rights reserved.
+#
+# This file is part of HDF5.  The full HDF5 copyright notice, including
+# terms governing use, modification, and redistribution, is contained in
+# the COPYING file, which can be found at the root of the source code
+# distribution tree, or in https://www.hdfgroup.org/licenses.
+# If you do not have access to either file, you may request a copy from
+# help@hdfgroup.org.
+#
+
+include (FetchContent)
 #-------------------------------------------------------------------------------
-macro (EXTERNAL_ZSTD_LIBRARY compress_type libtype)
-  if (${libtype} MATCHES "SHARED")
-    set (BUILD_EXT_SHARED_LIBS "ON")
-  else ()
-    set (BUILD_EXT_SHARED_LIBS "OFF")
-  endif ()
+macro (EXTERNAL_ZSTD_LIBRARY compress_type)
   if (${compress_type} MATCHES "GIT")
-    EXTERNALPROJECT_ADD (ZSTD
+    FetchContent_Declare (ZSTD
         GIT_REPOSITORY ${ZSTD_URL}
         GIT_TAG ${ZSTD_BRANCH}
-        INSTALL_COMMAND ""
-        CMAKE_ARGS
-            -DBUILD_SHARED_LIBS:BOOL=${BUILD_EXT_SHARED_LIBS}
-            -DZSTD_PACKAGE_EXT:STRING=${ZSTD_PACKAGE_EXT}
-            -DZSTD_EXTERNALLY_CONFIGURED:BOOL=OFF
-            -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
-            -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_INSTALL_PREFIX}
-            -DCMAKE_RUNTIME_OUTPUT_DIRECTORY:PATH=${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
-            -DCMAKE_LIBRARY_OUTPUT_DIRECTORY:PATH=${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
-            -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY:PATH=${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}
-            -DCMAKE_PDB_OUTPUT_DIRECTORY:PATH=${CMAKE_PDB_OUTPUT_DIRECTORY}
-            -DCMAKE_ANSI_CFLAGS:STRING=${CMAKE_ANSI_CFLAGS}
-            -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON
-            -DCMAKE_TOOLCHAIN_FILE:STRING=${CMAKE_TOOLCHAIN_FILE}
+        SOURCE_SUBDIR build/cmake
+        PATCH_COMMAND ${CMAKE_COMMAND} -E copy
+            ${H5ZSTD_SOURCE_DIR}/config/patches/CMakeLists.txt
+            <SOURCE_DIR>/build/cmake/CMakeLists.txt
+            && ${CMAKE_COMMAND} -E copy
+            ${H5ZSTD_SOURCE_DIR}/config/patches/libCMakeLists.txt
+            <SOURCE_DIR>/build/cmake/lib/CMakeLists.txt
     )
   elseif (${compress_type} MATCHES "TGZ")
-    EXTERNALPROJECT_ADD (ZSTD
+    FetchContent_Declare (ZSTD
         URL ${ZSTD_URL}
-        URL_MD5 ""
-        INSTALL_COMMAND ""
-        CMAKE_ARGS
-            -DBUILD_SHARED_LIBS:BOOL=${BUILD_EXT_SHARED_LIBS}
-            -DZSTD_PACKAGE_EXT:STRING=${ZSTD_PACKAGE_EXT}
-            -DZSTD_EXTERNALLY_CONFIGURED:BOOL=OFF
-            -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
-            -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_INSTALL_PREFIX}
-            -DCMAKE_RUNTIME_OUTPUT_DIRECTORY:PATH=${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
-            -DCMAKE_LIBRARY_OUTPUT_DIRECTORY:PATH=${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
-            -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY:PATH=${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}
-            -DCMAKE_PDB_OUTPUT_DIRECTORY:PATH=${CMAKE_PDB_OUTPUT_DIRECTORY}
-            -DCMAKE_ANSI_CFLAGS:STRING=${CMAKE_ANSI_CFLAGS}
-            -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON
-            -DCMAKE_TOOLCHAIN_FILE:STRING=${CMAKE_TOOLCHAIN_FILE}
+        URL_HASH ""
+        SOURCE_SUBDIR build/cmake
+        PATCH_COMMAND ${CMAKE_COMMAND} -E copy
+            ${H5ZSTD_SOURCE_DIR}/config/patches/v${HDF5_ZSTD_VERSION}-CMakeLists.txt
+            <SOURCE_DIR>/build/cmake/CMakeLists.txt
+            && ${CMAKE_COMMAND} -E copy
+            ${H5ZSTD_SOURCE_DIR}/config/patches/libCMakeLists.txt
+            <SOURCE_DIR>/build/cmake/lib/CMakeLists.txt
     )
   endif ()
-  externalproject_get_property (ZSTD BINARY_DIR SOURCE_DIR)
 
-  # Create imported target ZSTD
-  add_library (zstd ${libtype} IMPORTED)
-  HDF_IMPORT_SET_LIB_OPTIONS (zstd "zstd" ${libtype} "")
-  add_dependencies (zstd ZSTD)
+  # Store the old value of the 'BUILD_SHARED_LIBS'
+  set (BUILD_SHARED_LIBS_OLD ${BUILD_SHARED_LIBS})
+  # Make subproject to use 'BUILD_SHARED_LIBS=OFF' setting.
+  set (BUILD_SHARED_LIBS OFF CACHE INTERNAL "Build SHARED libraries" FORCE)
+  # A normal variable set by a parent project hides the cache entry, so set
+  # one here as well; zstd warns when BUILD_SHARED_LIBS disagrees with it.
+  set (BUILD_SHARED_LIBS OFF)
+  # Store the old value of the 'BUILD_TESTING'
+  set (BUILD_TESTING_OLD ${BUILD_TESTING})
+  # Make subproject to use 'BUILD_TESTING=OFF' setting.
+  set (BUILD_TESTING OFF CACHE INTERNAL "Build Unit Testing" FORCE)
+
+  set (ZSTD_BUILD_PROGRAMS OFF)
+  set (ZSTD_BUILD_CONTRIB OFF)
+  set (ZSTD_BUILD_TESTS OFF)
+
+  FetchContent_MakeAvailable (ZSTD)
+
+  # Restore the old value of the parameter
+  set (BUILD_TESTING ${BUILD_TESTING_OLD} CACHE BOOL "Build Unit Testing" FORCE)
+  # Restore the old value of the parameter
+  set (BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS_OLD} CACHE BOOL "Type of libraries to build" FORCE)
+  set (BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS_OLD})
 
 #  include (${BINARY_DIR}/ZSTD-targets.cmake)
-  set (ZSTD_LIBRARY "zstd")
+  set (ZSTD_LIBRARY "libzstd_static")
 
-  set (ZSTD_INCLUDE_DIR_GEN "${BINARY_DIR}")
-  set (ZSTD_INCLUDE_DIR "${SOURCE_DIR}/src")
+  set (ZSTD_INCLUDE_DIR_GEN "${zstd_BINARY_DIR}")
+  set (ZSTD_INCLUDE_DIR "${zstd_SOURCE_DIR}/lib")
   set (ZSTD_FOUND 1)
   set (ZSTD_LIBRARIES ${ZSTD_LIBRARY})
   set (ZSTD_INCLUDE_DIRS ${ZSTD_INCLUDE_DIR_GEN} ${ZSTD_INCLUDE_DIR})
-endmacro ()
-
-#-------------------------------------------------------------------------------
-macro (PACKAGE_ZSTD_LIBRARY compress_type)
-  add_custom_target (ZSTD-GenHeader-Copy ALL
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ZSTD_INCLUDE_DIR}/zstd.h ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/
-      COMMENT "Copying ${ZSTD_INCLUDE_DIR}/zstd.h to ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/"
-  )
-  set (EXTERNAL_HEADER_LIST ${EXTERNAL_HEADER_LIST} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/zstd.h)
-  if (${compress_type} MATCHES "GIT" OR ${compress_type} MATCHES "TGZ")
-    add_dependencies (ZSTD-GenHeader-Copy zstd)
-  endif ()
 endmacro ()
