@@ -60,9 +60,10 @@
     "tradeoffs at http://zstd.net"
 #define CCR_FLT_NAME                                                                                         \
     "Zstandard filter for HDF5; http://www.zstd.net" /* [sng] Filter name in vernacular for HDF5 messages */
-#define CCR_FLT_PRM_NBR         1 /* [nbr] Number of parameters sent to filter (in cd_params array) */
-#define CCR_FLT_PRM_PSN_CMP_LVL 0 /* [nbr] Ordinal position of CMP_LVL in parameter list (cd_params array)   \
-                                   */
+#define CCR_FLT_PRM_NBR 1 /* [nbr] Number of parameters sent to filter (in cd_params array) */
+#define CCR_FLT_PRM_PSN_CMP_LVL                                                                              \
+    0 /* [nbr] Ordinal position of CMP_LVL in parameter list (cd_params array)                               \
+       */
 
 /* Forward-declare functions before their names appear in H5Z_class2_t filter structure */
 size_t                               /* O [B] Number of bytes processed from input buffer (?) */
