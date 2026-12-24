@@ -176,7 +176,7 @@ main(void)
     switch (filter_id) {
         case H5Z_FILTER_BLOSC:
             printf("%d\n", filter_id);
-            printf("   Number of parameters is %d with the value %u %u %u\n", nelmts, values_out[4],
+            printf("   Number of parameters is %zu with the value %u %u %u\n", nelmts, values_out[4],
                    values_out[5], values_out[6]);
             printf("   To find more about the filter check %s\n", filter_name);
             break;

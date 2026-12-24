@@ -123,6 +123,11 @@ INCLUDE_DIRECTORIES (${JPEG_BINARY_DIR} ${JPEG_SOURCE_DIR} ${CMAKE_RUNTIME_OUTPU
 #-----------------------------------------------------------------------------
 # Generate the jconfig.h file containing user settings needed by compilation
 #-----------------------------------------------------------------------------
+# Every supported compiler is at least C99: use function prototypes and
+# unsigned sample types instead of the pre-ANSI fallbacks.
+set (HAVE_PROTOTYPES 1)
+set (HAVE_UNSIGNED_CHAR 1)
+set (HAVE_UNSIGNED_SHORT 1)
 configure_file (${JPEG_SOURCE_DIR}/jconfig.h.in ${JPEG_BINARY_DIR}/jconfig.h @ONLY)
 
 #-----------------------------------------------------------------------------

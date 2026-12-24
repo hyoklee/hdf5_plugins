@@ -45,6 +45,11 @@ macro (EXTERNAL_BLOSC2_LIBRARY compress_type)
   if (WIN32 AND CMAKE_C_COMPILER_ID MATCHES "IntelLLVM")
     target_compile_options(blosc2_static PRIVATE -Wno-implicit-function-declaration)
   endif ()
+  # c-blosc2 leaves parameters unused on platforms that lack the system calls
+  # it wraps (e.g., posix_fadvise on OpenBSD).
+  if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(blosc2_static PRIVATE -Wno-unused-parameter)
+  endif ()
 
   # Restore the old value of the parameter
   set (BUILD_EXAMPLES ${BUILD_EXAMPLES_OLD} CACHE BOOL "Build EXAMPLES" FORCE)
