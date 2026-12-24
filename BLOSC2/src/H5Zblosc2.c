@@ -639,8 +639,8 @@ b2_comp_out:
                      * (at least until the last byte with actual data).
                      * Of course, we need to know the chunkshape to check this.
                      */
-                    sprintf(errmsg, "B2ND array shape[%d] (%ld) != filter chunkshape[%d] (%d)", i,
-                            array->shape[i], i, chunkshape[i]);
+                    sprintf(errmsg, "B2ND array shape[%d] (%lld) != filter chunkshape[%d] (%d)", i,
+                            (long long)array->shape[i], i, chunkshape[i]);
                     PUSH_ERR("blosc2_filter", H5E_CALLBACK, errmsg);
                     goto b2nd_decomp_out;
                 }
